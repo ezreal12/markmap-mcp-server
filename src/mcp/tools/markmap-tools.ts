@@ -18,6 +18,12 @@ import {
     type OpenMode,
     type ReturnMode
 } from "./context.js";
+import {
+    INPUT_PATH_DESCRIPTION,
+    MARKDOWN_PARAM_DESCRIPTION,
+    buildMarkdownToolDescription,
+    buildOrganizePrompt
+} from "./descriptions.js";
 import { ToolRegistry } from "./tool-registry.js";
 
 export type { MarkmapMcpContext, OpenMode, ReturnMode } from "./context.js";
@@ -135,59 +141,13 @@ export class MarkmapToolRegistry extends ToolRegistry {
         this.registerPrompts();
     }
 
-    private buildToolDescription(): string {
-        const { returnMode, open, offline } = this.context;
-        const modeHint =
-            returnMode === "path"
-                ? "Paths JSON only — no inline content."
-                : returnMode === "content"
-                  ? "Inline content only (raw HTML text <200KB, or base64 image block). No paths JSON; oversized HTML falls back to paths."
-                  : "Paths JSON plus inline content when eligible (HTML text <200KB, or base64 image block).";
-        const openHint =
-            open === "always"
-                ? "The server always opens the result in the default browser."
-                : open === "never"
-                  ? "The server never opens the browser."
-                  : "The server delegates to the agent — set the `open` parameter to control whether the browser opens.";
-        const responseHint =
-            returnMode === "content"
-                ? "Inline content only (no paths JSON unless HTML is oversized)."
-                : 'JSON {"htmlFilePath":"<path>","filePath":"<path>"} — htmlFilePath is always the HTML source; filePath is the primary artifact (HTML or image).';
-        return `Convert structured Markdown (headings # and nested lists -) into an interactive mind map HTML file, with optional server-side PNG/JPG/SVG export.
-
-Use when the user wants a visual mind map/outline of structured content (architecture, plans, notes, hierarchies), or asks to visualize / mindmap / diagram. Do not use for flat unstructured text (restructure first), or to list/read existing outputs (use list_mindmaps / get_mindmap).
-
-Optional Markdown extras the template renders:
-- Node details: an indented blockquote ("  > text") under a list item, or a blockquote directly under a heading. Shown on hover and in the side panel.
-- Task lists ("- [x] done", "- [ ] todo") show per-branch progress. Always give images alt text.
-- Front matter: title/description/author/date appear in a header; "markmap:" options (maxWidth, initialExpandLevel) override defaults.
-
-Behavior:
-- WRITES files under the configured output dir. HTML is always written; image formats write an extra file. Reusing filename overwrites.
-- html is fast (<1s). png/svg/jpg launch headless Chromium via Playwright (5–15s; requires: npm install playwright && npx playwright install chromium).
-- Local only — no external APIs or third-party keys. Open mode=${open}: ${openHint}
-- Offline=${offline} (server config).
-
-Response:
-- ${responseHint}
-- Return mode=${returnMode}: ${modeHint}
-- Errors: isError:true with {"error","message"}.`;
-    }
-
     private registerMarkdownToMindmap(): void {
         const inputSchema: Record<string, z.ZodTypeAny> = {
             markdown: z
                 .string()
                 .optional()
-                .describe(
-                    "Full Markdown document string (not a file path). Prefer ATX headings (# ## ###) and nested lists. Provide this or inputPath (at least one required). If both are set, markdown wins."
-                ),
-            inputPath: z
-                .string()
-                .optional()
-                .describe(
-                    "Absolute path to a local .md file. Prefer over markdown when content is >1KB already on disk (saves tokens). Ignored when markdown is also provided."
-                ),
+                .describe(MARKDOWN_PARAM_DESCRIPTION),
+            inputPath: z.string().optional().describe(INPUT_PATH_DESCRIPTION),
             format: z
                 .enum(["html", "png", "svg", "jpg"])
                 .optional()
@@ -214,7 +174,7 @@ Response:
 
         this.server.tool(
             "markdown_to_mindmap",
-            this.buildToolDescription(),
+            buildMarkdownToolDescription(this.context),
             inputSchema,
             {
                 title: "Markdown to Mind Map",
@@ -487,7 +447,7 @@ Response:
     private registerPrompts(): void {
         this.server.prompt(
             "mindmap_from_content",
-            "Organize unstructured content into hierarchical Markdown (headings # and nested lists -), then call markdown_to_mindmap to generate a mind map. Use this when the user provides raw notes, outlines, or ideas that need structuring before visualization.",
+            "Organize unstructured notes into a mind map source document (title, sections, nested lists, details, tasks), then call markdown_to_mindmap. Use when the user provides raw notes, outlines or ideas that need structuring before visualization.",
             {
                 topic: z
                     .string()
@@ -499,10 +459,7 @@ Response:
                         role: "user",
                         content: {
                             type: "text",
-                            text: `Organize the following into clean hierarchical Markdown (headings and nested lists) suitable for a mind map. Then call the markdown_to_mindmap tool with that Markdown.
-
-Content:
-${topic}`
+                            text: buildOrganizePrompt(topic)
                         }
                     }
                 ]

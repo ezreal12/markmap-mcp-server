@@ -11,6 +11,7 @@ import {
     type OpenMode,
     type ReturnMode
 } from "./mcp/tools/context.js";
+import { SERVER_INSTRUCTIONS } from "./mcp/tools/descriptions.js";
 import { registerMarkmapTools } from "./mcp/tools/markmap-tools.js";
 import logger from "./utils/logger.js";
 
@@ -155,10 +156,13 @@ function parseArgs(): Omit<MarkmapMcpContext, "output"> & {
 async function main() {
     const options = parseArgs();
 
-    const server = new McpServer({
-        name: "Markmap MCP Server",
-        version: pkg.version
-    });
+    const server = new McpServer(
+        {
+            name: "Markmap MCP Server",
+            version: pkg.version
+        },
+        { instructions: SERVER_INSTRUCTIONS }
+    );
 
     let outputPath: string;
     if (options.output) {

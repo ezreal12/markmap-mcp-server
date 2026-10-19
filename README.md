@@ -29,14 +29,18 @@ The generated HTML adds the following on top of stock markmap. Everything is opt
 | Markdown                                                                        | Result                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Indented blockquote under a list item, or a blockquote directly under a heading | Node **details**: hover card, `ⓘ` marker, and the side panel (bottom sheet on phones). Click a label to select it; click the circle to fold/unfold                                                                                            |
-| `- [x] done` / `- [ ] todo`                                                     | Checkbox rendering, per-branch progress (`2/3`) and a "show open tasks only" filter                                                                                                                                                           |
+| `- [x] done` / `- [ ] todo`                                                     | Checkboxes, per-branch progress (`2/3`), and an "Open tasks only" filter in the **Level** menu (shown when the map has tasks)                                                                                                                 |
 | More than 8 siblings                                                            | The first 6 stay visible and a dashed "+N more" button (a leaf next to its siblings, never a parent) reveals the rest in the same column; a matching "N fewer" button folds them again. Search and panel links expand the group automatically |
 | Folded branch                                                                   | `+N` badge with the number of hidden descendants; hover shows a preview                                                                                                                                                                       |
-| Front matter `title` / `description` / `author` / `date`                        | Page `<title>` and a header card                                                                                                                                                                                                              |
+| Front matter `title` / `description` / `author` / `date`                        | `title` sets the page `<title>`. With `title` or `description`, a header card shows them with `author` and `date`                                                                                                                             |
 | Front matter `markmap:` (e.g. `maxWidth`, `initialExpandLevel`)                 | Overrides the defaults (`maxWidth: 320`, `initialExpandLevel: 6`)                                                                                                                                                                             |
 | Links / images                                                                  | Links open in a new tab; images are capped in size, click to enlarge, `alt` becomes a caption (a warning is logged when `alt` is missing)                                                                                                     |
 
-Keyboard: `/` or `Ctrl/Cmd+K` search, `Enter`/`Shift+Enter` next/previous match, arrow keys move through the tree (`→` expand/enter, `←` collapse/parent), `Enter` opens the panel, `Space` folds, `Esc` closes. Nodes are exposed as an ARIA `tree`. On phones (≤640px) only the first two levels are shown initially.
+Menus (top right): **Level** shows 1–4 levels, expands all, or filters to open tasks; **Export** saves PNG/JPG/SVG or copies the Markdown. Search (`/` or `Ctrl/Cmd+K`) matches node labels and details, not checkbox status.
+
+The HTML loads d3 and markmap from a CDN, so viewing needs network access, unless the server runs with `--offline` (assets are inlined).
+
+Keyboard: `Enter`/`Shift+Enter` next/previous match, arrow keys move through the tree (`→` expand/enter, `←` collapse/parent), `Enter` opens the panel, `Space` folds, `Esc` closes. Nodes are exposed as an ARIA `tree`. On phones (≤640px) only the first two levels are shown initially.
 
 Development: `npm run build` copies the browser assets (`src/markmap/enhance/assets`) next to the compiled output, and `node scripts/render-sample.mjs tests/fixtures/showcase.md out.html` renders a sample page without running the MCP server.
 
@@ -192,7 +196,7 @@ Convert Markdown into an interactive mind map (and optionally an image).
 | Parameter   | Type                              | Default | Description                                                                                                                       |
 | ----------- | --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `markdown`  | string                            | —       | Markdown content (required unless `inputPath` is set). Wins when both are provided.                                               |
-| `inputPath` | string                            | —       | Absolute path to a local `.md` file                                                                                               |
+| `inputPath` | string                            | —       | Absolute path to an **existing** local `.md` file. For new content pass `markdown` instead                                        |
 | `format`    | `html` \| `png` \| `svg` \| `jpg` | `html`  | Output format. Image formats need Playwright                                                                                      |
 | `filename`  | string                            | auto    | Output base name (sanitized; prefixed with `markmap-` if needed; reusing overwrites)                                              |
 | `open`      | boolean                           | `false` | Whether to open the result in browser. **Only exposed when server open mode is `agent`** (`--open agent` / `MARKMAP_OPEN=agent`). |
@@ -212,7 +216,7 @@ For image formats, `filePath` is the image path and `htmlFilePath` is still the 
 
 **Return (`returnMode=both`):** Paths JSON plus the inline content above.
 
-> **Note:** Interactive zoom/collapse and the in-page “Export PNG/JPG/SVG” buttons are part of the **HTML viewer**. Server-side `format: png|jpg|svg` is what Agents can consume directly without a manual browser click.
+> **Note:** Zoom, fold/unfold, search, the Level menu and the Export menu are part of the **HTML viewer**. Server-side `format: png|jpg|svg` is what agents can consume directly without a manual browser click.
 
 ### `list_mindmaps`
 
