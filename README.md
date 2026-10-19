@@ -44,6 +44,34 @@ Keyboard: `Enter`/`Shift+Enter` next/previous match, arrow keys move through the
 
 Development: `npm run build` copies the browser assets (`src/markmap/enhance/assets`) next to the compiled output, and `node scripts/render-sample.mjs tests/fixtures/showcase.md out.html` renders a sample page without running the MCP server.
 
+## Quality check: details are required
+
+Agents tend to write a report for reading, put every fact in a node label and skip every feature above. The server therefore checks the Markdown before it creates a map. Maps of 20+ nodes are **rejected** (`isError: true`, nothing written) with a guide on what to rewrite when they have:
+
+| Problem       | Rule                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| No details    | A map of 20+ nodes needs at least one node detail                                                                                  |
+| Heavy labels  | Labels over 80 characters, or `label — explanation` with an explanation over 50 characters, are tolerated for at most 10% of nodes |
+| Prose details | A detail longer than 60 characters must contain a list, table, code block or labelled lines (`**Role**: …`), not just a paragraph  |
+
+The server never prescribes a detail format. It only requires that the agent organises each detail in a structure it designs to fit the content: a table, labelled lines, a numbered list, a code block, or a combination. The rejection message names the offending labels and says that this holds even when the user asks to "include everything": the content moves from the label into a detail, nothing is dropped.
+
+A successful result also reports what the map uses (`quality`: nodes, details, structured details, tasks, links, images) and advisory `hints` (for example a missing front matter title).
+
+- `--quality enforce|warn|off` / `MARKMAP_QUALITY` sets the server behaviour (default `enforce`; `warn` creates the map and reports the problems in `warnings`).
+- While enforcing, the tool accepts `skipQualityCheck: true`. Its description limits it to users who explicitly ask for a plain conversion.
+
+Details are written as an indented blockquote under the node. Tables, lists, code blocks, bold, inline code and links render in the hover preview and the side panel:
+
+```markdown
+- Authentication
+  > | Item   | Value            |
+  > | ------ | ---------------- |
+  > | Method | capability token |
+  >
+  > - **Basis**: `SECURITY.md:12`
+```
+
 ## Prerequisites
 
 1. Node.js **v20 or above**
@@ -121,6 +149,7 @@ These are decided when the server starts — **not** tool arguments:
 | Open in browser  | `--open [mode]`   | `MARKMAP_OPEN`        | `always` \| `never` \| `agent` (bare `--open` = `always`) | `never`          |
 | Return mode      | `--return-mode`   | `MARKMAP_RETURN_MODE` | `path` \| `content` \| `both`                             | `path`           |
 | Offline HTML     | `--offline`       | `MARKMAP_OFFLINE`     | `true` \| `false` (CLI: pass `--offline` to enable)       | `false`          |
+| Quality check    | `--quality`       | `MARKMAP_QUALITY`     | `enforce` \| `warn` \| `off`                              | `enforce`        |
 
 CLI flags override environment variables. `--output` overrides `MARKMAP_DIR`.
 
@@ -193,13 +222,14 @@ Example OpenCode project config (`opencode.json`) that also keeps agents on the 
 
 Convert Markdown into an interactive mind map (and optionally an image).
 
-| Parameter   | Type                              | Default | Description                                                                                                                       |
-| ----------- | --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `markdown`  | string                            | —       | Markdown content (required unless `inputPath` is set). Wins when both are provided.                                               |
-| `inputPath` | string                            | —       | Absolute path to an **existing** local `.md` file. For new content pass `markdown` instead                                        |
-| `format`    | `html` \| `png` \| `svg` \| `jpg` | `html`  | Output format. Image formats need Playwright                                                                                      |
-| `filename`  | string                            | auto    | Output base name (sanitized; prefixed with `markmap-` if needed; reusing overwrites)                                              |
-| `open`      | boolean                           | `false` | Whether to open the result in browser. **Only exposed when server open mode is `agent`** (`--open agent` / `MARKMAP_OPEN=agent`). |
+| Parameter          | Type                              | Default | Description                                                                                                                           |
+| ------------------ | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `markdown`         | string                            | —       | Markdown content (required unless `inputPath` is set). Wins when both are provided.                                                   |
+| `inputPath`        | string                            | —       | Absolute path to an **existing** local `.md` file. For new content pass `markdown` instead                                            |
+| `format`           | `html` \| `png` \| `svg` \| `jpg` | `html`  | Output format. Image formats need Playwright                                                                                          |
+| `filename`         | string                            | auto    | Output base name (sanitized; prefixed with `markmap-` if needed; reusing overwrites)                                                  |
+| `skipQualityCheck` | boolean                           | `false` | Skips the quality check. Only for users who explicitly want a plain conversion. **Only exposed while the server enforces the check.** |
+| `open`             | boolean                           | `false` | Whether to open the result in browser. **Only exposed when server open mode is `agent`** (`--open agent` / `MARKMAP_OPEN=agent`).     |
 
 **Return (`returnMode=path`):**
 

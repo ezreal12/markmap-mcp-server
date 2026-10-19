@@ -67,3 +67,43 @@ describe("createMarkmap", () => {
         expect(html).toContain("keep me");
     });
 });
+
+describe("createMarkmap quality check", () => {
+    const flat = `# T\n${Array.from({ length: 25 }, (_, i) => `- item ${i}`).join("\n")}`;
+
+    it("rejects before writing anything when enforcing", async () => {
+        await fs.mkdir(dir, { recursive: true });
+        const output = join(dir, "rejected.html");
+        await expect(
+            createMarkmap({ content: flat, output, quality: "enforce" })
+        ).rejects.toMatchObject({ name: "QualityCheckError" });
+        await expect(fs.access(output)).rejects.toThrow();
+    });
+
+    it("creates the map and still reports the problems otherwise", async () => {
+        await fs.mkdir(dir, { recursive: true });
+        for (const quality of ["warn", "off"] as const) {
+            const output = join(dir, `${quality}.html`);
+            const result = await createMarkmap({
+                content: flat,
+                output,
+                quality
+            });
+            await fs.access(output);
+            expect(result.quality.problems.map((p) => p.code)).toEqual([
+                "no-details"
+            ]);
+        }
+    });
+
+    it("accepts a map whose details carry the explanations", async () => {
+        await fs.mkdir(dir, { recursive: true });
+        const content = `# T\n${Array.from({ length: 25 }, (_, i) => `- item ${i}\n  > **Role**: x\n  >\n  > - a\n  > - b`).join("\n")}`;
+        const result = await createMarkmap({
+            content,
+            output: join(dir, "ok.html"),
+            quality: "enforce"
+        });
+        expect(result.quality.problems).toEqual([]);
+    });
+});

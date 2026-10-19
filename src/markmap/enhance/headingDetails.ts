@@ -1,7 +1,8 @@
 /**
  * markmap-lib drops block content that follows a heading, so a blockquote
- * placed directly under a heading would be lost. Read those blockquotes from
- * the source Markdown instead, keyed by the heading's 0-based line index
+ * placed under a heading (directly or after blank lines) would be lost. Read
+ * those blockquotes from the source Markdown instead, keyed by the heading's
+ * 0-based line index
  * (the same value markmap-lib stores in `payload.lines`).
  */
 export function extractHeadingDetails(
@@ -19,9 +20,13 @@ export function extractHeadingDetails(
         }
         if (inFence || !/^ {0,3}#{1,6}\s/.test(lines[i])) continue;
 
+        // Blank lines between a heading and its quote are common Markdown style.
+        let start = i + 1;
+        while (start < lines.length && lines[start].trim() === "") start++;
+
         const quote: string[] = [];
         for (
-            let j = i + 1;
+            let j = start;
             j < lines.length && /^ {0,3}>/.test(lines[j]);
             j++
         ) {

@@ -14,15 +14,21 @@ export const SERVER_INSTRUCTIONS =
     "Markmap MCP server: turns Markdown outlines into interactive mind map HTML. " +
     "To visualize structured content call markdown_to_mindmap; its description and " +
     "the markdown parameter describe the syntax (details, tasks, front matter) and " +
-    "the interactive features. Use mindmap_from_content to structure raw notes first.";
+    "the interactive features. Write labels as short phrases and put explanations in structured " +
+    "node details; maps without details are rejected. Use mindmap_from_content to structure raw notes first.";
 
 export const INPUT_PATH_DESCRIPTION =
-    "Absolute path to an EXISTING local .md file. Use only when the file already exists (saves tokens for large content); it is not a place to write new content. For new content, pass markdown. Ignored when markdown is also provided.";
+    "Absolute path to an EXISTING local .md file that is already written for the mind map (short labels, details under '> ' quotes). A general report or analysis document is not suitable: restructure it first. For new content, pass markdown. Ignored when markdown is also provided.";
+
+export const SKIP_QUALITY_DESCRIPTION =
+    "Set true ONLY when the user explicitly asked for a plain conversion without node details. Skips the quality check that rejects maps of 20+ nodes with no details, explanations inside labels, or prose details. Never set it just to get past a rejection; fix the Markdown instead.";
 
 export const MARKDOWN_PARAM_DESCRIPTION = [
     "Full Markdown document (not a file path). Provide this or inputPath; if both are set, markdown wins.",
     'Structure: one "#" title, then "##" sections and nested "-" lists. 2-5 levels read best.',
-    'Details: an indented quote under a list item ("  > text") or a quote directly under a heading becomes that node\'s detail, shown on hover and in the side panel. Bold, code and links work inside it.',
+    "Labels: keep each label a short phrase (about 60 characters). Never put a sentence, evidence or a list of facts in a label.",
+    'Details: an indented quote under a list item ("  > ...") or a quote under a heading becomes that node\'s detail (hover preview, full text in the side panel). Everything that explains the node goes here, including file:line references and numbers, even when the user asks to include everything.',
+    'Detail structure: do not write a paragraph. Organise each detail in a structure you design to fit its content, for example a table (attributes, comparisons), labelled lines (**Role**: ..., **Basis**: ..., **Impact**: ...), a numbered list (steps), a bullet list (parts), or a code block. Each quote line starts with "> "; separate blocks with a ">" line. Tables, lists, code, bold, inline code and links all render.',
     'Tasks: "- [x] done" and "- [ ] open" show checkboxes, progress per branch (e.g. 2/3) and an "open tasks only" filter.',
     "Images: ![alt text](url). Alt text is required; it becomes the caption.",
     "Links open in a new tab.",
@@ -66,11 +72,11 @@ export function buildMarkdownToolDescription(
 
     return `Convert a Markdown outline into an interactive mind map HTML file (optional PNG/JPG/SVG export).
 
-Use for structured content (architecture, plans, notes, hierarchies) when the user asks to visualize, mindmap or diagram it. Not for flat text (restructure first), and not to list or read existing outputs (use list_mindmaps / get_mindmap).
+Use for structured content (architecture, plans, notes) when the user asks to visualize or diagram it. Not for flat text, and not to list or read outputs (use list_mindmaps / get_mindmap).
 
-Syntax (full reference in the markdown parameter): "#" title; "##" sections and nested "-" lists become branches; an indented "> " quote under an item is a hover and side-panel detail; "- [x]" and "- [ ]" add checkboxes and progress; front matter sets title and description; "markmap:" overrides view options.
+Write Markdown made for the map, not a report. Labels stay short phrases (about 60 chars). Put explanations, evidence, numbers and file:line in a node detail (an indented "> " quote under the node), organised in a structure you design to fit it (table, labelled lines, steps, list), never a paragraph, even if the user says to include everything. Use "- [ ]" / "- [x]" for actionable items, [text](url) for links, front matter for title and description. Maps of 20+ nodes with no details, explanations in labels or prose details are rejected with a fix guide. Full syntax: markdown parameter.
 
-Interactive HTML (tell the user how to use it): "/" or Ctrl/Cmd+K searches node labels and details (not checkbox status); the Level menu shows 1-4 levels, expands all, or filters to open tasks; the Export menu saves PNG/JPG/SVG or copies the Markdown; click a circle to fold or unfold, click a label for its details; arrow keys move through the tree. ${network}
+Interactive HTML (tell the user): "/" or Ctrl/Cmd+K searches node labels and details (not checkbox status); the Level menu shows 1-4 levels, expands all, or filters to open tasks; the Export menu saves PNG/JPG/SVG or copies the Markdown; click a circle to fold or unfold, hover or click a label for its details (side-panel); arrow keys move through the tree. ${network}
 
 Behavior: WRITES files under the output dir; reusing a filename overwrites. html is instant; png/svg/jpg need Playwright (npm install playwright && npx playwright install chromium). Local only, no API keys. Open mode=${open}: ${openHint}
 
@@ -84,10 +90,11 @@ export function buildOrganizePrompt(topic: string): string {
 Rules:
 - One "#" title. Also set front matter title: and description:.
 - Group items under "##" sections and nested "-" lists, 2-5 levels deep.
-- Put longer explanations in an indented "> " quote under the item they belong to.
+- Labels are short phrases (about 60 characters).
+- Put every explanation, number and file:line reference in an indented "> " quote under the item it belongs to. Do not write the detail as a paragraph: design a structure that fits it (table, labelled lines such as **Role** / **Basis**, numbered steps, bullet list, code block).
 - Mark actionable items "- [ ]" (open) or "- [x]" (done) so progress shows.
-- Give every image alt text.
-- Keep every fact from the source; restructure it, do not drop content.
+- Use [text](url) for links and give every image alt text.
+- Keep every fact from the source; restructure it into label plus detail, do not drop content.
 
 After the tool call, report the htmlFilePath and how to use the map: "/" searches, click a circle to fold, click a label for its details.
 

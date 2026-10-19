@@ -41,6 +41,25 @@ HTML 从 CDN 加载 d3 和 markmap，因此查看时需要网络连接；使用 
 
 键盘操作：`/` 或 `Ctrl/Cmd+K` 搜索，`Enter`/`Shift+Enter` 切换上一个/下一个结果，方向键在树中移动（`→` 展开/进入，`←` 收起/返回父级），`Enter` 打开面板，`Space` 折叠，`Esc` 关闭。节点以 ARIA `tree` 形式暴露。手机（≤640px）首次只显示前两级。
 
+## 质量检查：必须使用节点详情
+
+智能体常常把所有事实都写进节点标签，写成“供阅读的报告”，而不使用上述任何功能。因此服务器在生成导图前会检查 Markdown。节点数不少于 20 且存在以下情况时，会**拒绝**生成（`isError: true`，不写入文件），并给出重写指南：
+
+| 问题       | 规则                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| 没有详情   | 20 个以上节点的导图至少需要一个节点详情                                                     |
+| 标签过重   | 超过 80 字符的标签，或 `标签 — 说明`（说明超过 50 字符）的数量最多容忍 10% 的节点           |
+| 纯文本详情 | 超过 60 字符的详情必须包含列表、表格、代码块或带标签的行（`**角色**: …`），不能只是一个段落 |
+
+服务器不规定详情的格式，只要求智能体根据内容自行设计结构：表格、带标签的行、编号列表、代码块或组合。即使用户要求“包含全部内容”，内容也应从标签移到详情中，而不是被删除。
+
+成功时返回结果还会包含导图的使用情况（`quality`）和提示（`hints`）。
+
+- `--quality enforce|warn|off` / `MARKMAP_QUALITY` 设置服务器行为（默认 `enforce`；`warn` 会生成导图并在 `warnings` 中报告问题）。
+- 强制模式下，工具接受 `skipQualityCheck: true`，其说明限定仅在用户明确要求“纯转换”时使用。
+
+详情写成节点下缩进的引用块。表格、列表、代码块、加粗、行内代码和链接都会在悬停预览和侧边面板中渲染。
+
 ## 前提条件
 
 1. Node.js **v20 或以上**
@@ -118,6 +137,7 @@ node build/index.js
 | 打开浏览器 | `--open [mode]`   | `MARKMAP_OPEN`        | `always` \| `never` \| `agent`（裸 `--open` = `always`） | `never`          |
 | 返回模式   | `--return-mode`   | `MARKMAP_RETURN_MODE` | `path` \| `content` \| `both`                            | `path`           |
 | 离线 HTML  | `--offline`       | `MARKMAP_OFFLINE`     | `true` \| `false`（CLI 仅需加 `--offline` 表示开启）     | `false`          |
+| 质量检查   | `--quality`       | `MARKMAP_QUALITY`     | `enforce` \| `warn` \| `off`                             | `enforce`        |
 
 命令行参数优先于环境变量；`--output` 优先于 `MARKMAP_DIR`。
 
@@ -168,13 +188,14 @@ Superpowers 是**可选项**，**不随本项目一起分发**；请在你使用
 
 将 Markdown 转为交互式思维导图（可选导出图片）。
 
-| 参数        | 类型                              | 默认值  | 说明                                                                                                                     |
-| ----------- | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `markdown`  | string                            | —       | Markdown 内容（与 `inputPath` 至少提供一个；两者都给时以 markdown 为准）                                                 |
-| `inputPath` | string                            | —       | 已存在的本地 Markdown 文件绝对路径；新内容请使用 `markdown`                                                              |
-| `format`    | `html` \| `png` \| `svg` \| `jpg` | `html`  | 输出格式；图片格式需 Playwright                                                                                          |
-| `filename`  | string                            | 自动    | 输出文件名（会清洗；必要时加 `markmap-` 前缀；同名覆盖）                                                                 |
-| `open`      | boolean                           | `false` | 是否在浏览器中打开结果。**仅当服务器 open 模式为 `agent` 时出现在工具入参中**（`--open agent` / `MARKMAP_OPEN=agent`）。 |
+| 参数               | 类型                              | 默认值  | 说明                                                                                                                     |
+| ------------------ | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `markdown`         | string                            | —       | Markdown 内容（与 `inputPath` 至少提供一个；两者都给时以 markdown 为准）                                                 |
+| `inputPath`        | string                            | —       | 已存在的本地 Markdown 文件绝对路径；新内容请使用 `markdown`                                                              |
+| `format`           | `html` \| `png` \| `svg` \| `jpg` | `html`  | 输出格式；图片格式需 Playwright                                                                                          |
+| `filename`         | string                            | 自动    | 输出文件名（会清洗；必要时加 `markmap-` 前缀；同名覆盖）                                                                 |
+| `skipQualityCheck` | boolean                           | `false` | 跳过质量检查，仅在用户明确要求“纯转换”时使用。**仅在服务器强制检查时出现在工具入参中**。                                 |
+| `open`             | boolean                           | `false` | 是否在浏览器中打开结果。**仅当服务器 open 模式为 `agent` 时出现在工具入参中**（`--open agent` / `MARKMAP_OPEN=agent`）。 |
 
 **返回值（`returnMode=path`）：**
 

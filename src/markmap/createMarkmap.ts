@@ -12,12 +12,18 @@ import {
     type CSSItem,
     type JSItem
 } from "markmap-common";
-import { Transformer, builtInPlugins } from "markmap-lib";
+import { builtInPlugins, Transformer } from "markmap-lib";
 import { baseJsPaths, fillTemplate } from "markmap-render";
 import open from "open";
 
 import logger from "../utils/logger.js";
 import { extractHeadingDetails } from "./enhance/headingDetails.js";
+import {
+    analyzeQuality,
+    QualityCheckError,
+    type QualityMode,
+    type QualityReport
+} from "./enhance/quality.js";
 import { htmlToText } from "./enhance/text.js";
 import { enhanceTree } from "./enhance/tree.js";
 import { escapeHtml, escapeTextareaContent } from "./escape.js";
@@ -39,11 +45,17 @@ export interface CreateMarkmapOptions {
     openIt?: boolean;
     /** Inline assets so the HTML works offline */
     offline?: boolean;
+    /**
+     * How to treat Markdown that does not use node details: "enforce" throws a
+     * QualityCheckError before anything is written. Default: "off".
+     */
+    quality?: QualityMode;
 }
 
 export interface CreateMarkmapResult {
     filePath: string;
     content: string;
+    quality: QualityReport;
 }
 
 /** Defaults for markmap-view; front matter `markmap:` options override them. */
@@ -242,7 +254,13 @@ async function resolveHtmlToImageTag(offline: boolean): Promise<string> {
 export async function createMarkmap(
     options: CreateMarkmapOptions
 ): Promise<CreateMarkmapResult> {
-    const { content, output, openIt = false, offline = false } = options;
+    const {
+        content,
+        output,
+        openIt = false,
+        offline = false,
+        quality = "off"
+    } = options;
 
     const filePath = output || join(tmpdir(), `markmap-${randomUUID()}.html`);
     const transformer = new Transformer([...builtInPlugins]);
@@ -270,6 +288,14 @@ export async function createMarkmap(
     });
     for (const warning of warnings) {
         logger.warn(warning);
+    }
+
+    const sourceMeta = frontmatter as Record<string, unknown> | undefined;
+    const report = analyzeQuality(root, {
+        hasHeader: Boolean(sourceMeta?.title || sourceMeta?.description)
+    });
+    if (quality === "enforce" && report.problems.length > 0) {
+        throw new QualityCheckError(report);
     }
 
     const renderToolbar = () => {
@@ -390,6 +416,7 @@ export async function createMarkmap(
 
     return {
         filePath,
-        content: updatedContent
+        content: updatedContent,
+        quality: report
     };
 }

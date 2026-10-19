@@ -1168,7 +1168,8 @@
             parts.push(
                 '<div class="mme-card-title">' + esc(textOf(n)) + "</div>"
             );
-        if (p.detail) parts.push("<div>" + p.detail + "</div>");
+        if (p.detail)
+            parts.push('<div class="mme-card-detail">' + p.detail + "</div>");
         if (isFolded(n)) {
             parts.push(
                 '<div class="mme-card-meta">' +
@@ -1213,6 +1214,10 @@
             return;
         }
         cardEl.innerHTML = html;
+        var preview = cardEl.querySelector(".mme-card-detail");
+        if (preview && preview.scrollHeight > preview.clientHeight + 1) {
+            preview.classList.add("mme-clipped");
+        }
         positionCard(n);
         cardEl.classList.add("mme-show");
     }
@@ -1456,6 +1461,9 @@
         await reveal(n);
         S.selected = n;
         S.focus = n;
+        // The panel shows the details now; a lingering hover card would repeat them.
+        clearTimeout(cardTimer);
+        hideCard();
         renderPanel(n);
         panelEl.classList.add("mme-open");
         doc.body.classList.add("mme-panel-open");

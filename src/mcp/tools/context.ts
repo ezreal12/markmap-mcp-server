@@ -1,3 +1,7 @@
+import type { QualityMode } from "../../markmap/enhance/quality.js";
+
+export type { QualityMode };
+
 export type ReturnMode = "path" | "content" | "both";
 
 /**
@@ -20,4 +24,6 @@ export interface MarkmapMcpContext {
     returnMode: ReturnMode;
     /** Inline JS/CSS so HTML works offline */
     offline: boolean;
+    /** Markdown quality check; treated as "enforce" when omitted */
+    quality?: QualityMode;
 }

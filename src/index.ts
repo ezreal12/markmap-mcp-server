@@ -9,6 +9,7 @@ import { join } from "node:path";
 import {
     type MarkmapMcpContext,
     type OpenMode,
+    type QualityMode,
     type ReturnMode
 } from "./mcp/tools/context.js";
 import { SERVER_INSTRUCTIONS } from "./mcp/tools/descriptions.js";
@@ -79,6 +80,18 @@ export function parseCliOpenMode(
     return undefined;
 }
 
+export function parseQualityMode(value: string | undefined): QualityMode {
+    const normalized = value?.trim().toLowerCase();
+    if (
+        normalized === "enforce" ||
+        normalized === "warn" ||
+        normalized === "off"
+    ) {
+        return normalized;
+    }
+    return "enforce";
+}
+
 export function parseReturnMode(value: string | undefined): ReturnMode {
     if (value === "content" || value === "both" || value === "path") {
         return value;
@@ -94,7 +107,7 @@ function parseArgs(): Omit<MarkmapMcpContext, "output"> & {
     output?: string;
 } {
     const args = minimist(process.argv.slice(2), {
-        string: ["output", "return-mode", "open"],
+        string: ["output", "return-mode", "open", "quality"],
         boolean: ["help", "offline"],
         alias: {
             o: "output",
@@ -112,13 +125,15 @@ function parseArgs(): Omit<MarkmapMcpContext, "output"> & {
     --open [mode]              Open mode: always | never | agent (bare --open = always)
     --return-mode <mode>       path | content | both (default: path)
     --offline                  Inline assets for offline HTML
+    --quality <mode>           Markdown quality check: enforce | warn | off (default: enforce)
     --help, -h                 Show this help message
 
   Environment (CLI flags override env):
     MARKMAP_DIR                Output directory
     MARKMAP_OPEN               always | never | agent (default: never)
     MARKMAP_RETURN_MODE        path | content | both
-    MARKMAP_OFFLINE            Inline assets (true/false)`);
+    MARKMAP_OFFLINE            Inline assets (true/false)
+    MARKMAP_QUALITY            enforce | warn | off (default: enforce)`);
         process.exit(0);
     }
 
@@ -145,11 +160,16 @@ function parseArgs(): Omit<MarkmapMcpContext, "output"> & {
             process.env.MARKMAP_RETURN_MODE
     );
 
+    const quality = parseQualityMode(
+        (args.quality as string | undefined) || process.env.MARKMAP_QUALITY
+    );
+
     return {
         output: (args.output as string | undefined) || process.env.MARKMAP_DIR,
         open,
         returnMode,
-        offline
+        offline,
+        quality
     };
 }
 
@@ -182,7 +202,8 @@ async function main() {
         output: outputPath,
         open: options.open,
         returnMode: options.returnMode,
-        offline: options.offline
+        offline: options.offline,
+        quality: options.quality
     });
 
     const transport = new StdioServerTransport();

@@ -4,6 +4,11 @@ import { basename, extname, join } from "path";
 import { z } from "zod";
 import { createMarkmap } from "../../markmap/createMarkmap.js";
 import {
+    describeRejection,
+    QualityCheckError,
+    type QualityReport
+} from "../../markmap/enhance/quality.js";
+import {
     exportMarkmapImage,
     writeImageFile,
     type ImageFormat
@@ -19,10 +24,11 @@ import {
     type ReturnMode
 } from "./context.js";
 import {
+    buildMarkdownToolDescription,
+    buildOrganizePrompt,
     INPUT_PATH_DESCRIPTION,
     MARKDOWN_PARAM_DESCRIPTION,
-    buildMarkdownToolDescription,
-    buildOrganizePrompt
+    SKIP_QUALITY_DESCRIPTION
 } from "./descriptions.js";
 import { ToolRegistry } from "./tool-registry.js";
 
@@ -67,11 +73,37 @@ type ContentBlock =
     | { type: "text"; text: string }
     | { type: "image"; data: string; mimeType: string };
 
-function pathPayload(htmlFilePath: string, filePath: string): ContentBlock {
+/** What the agent learns about its Markdown besides where the file is. */
+export type QualityFeedback = Record<string, unknown>;
+
+export function qualityFeedback(
+    report: QualityReport,
+    mode: "enforce" | "warn" | "off"
+): QualityFeedback {
+    const feedback: QualityFeedback = { quality: report.stats };
+    if (mode === "warn" && report.problems.length > 0) {
+        feedback.warnings = report.problems;
+    }
+    if (report.hints.length > 0) feedback.hints = report.hints;
+    return feedback;
+}
+
+function pathPayload(
+    htmlFilePath: string,
+    filePath: string,
+    feedback: QualityFeedback = {}
+): ContentBlock {
     return {
         type: "text",
-        text: JSON.stringify({ htmlFilePath, filePath })
+        text: JSON.stringify({ htmlFilePath, filePath, ...feedback })
     };
+}
+
+/** In content mode no paths block exists, so feedback rides in its own block. */
+function feedbackBlock(feedback: QualityFeedback): ContentBlock[] {
+    return feedback.warnings || feedback.hints
+        ? [{ type: "text", text: JSON.stringify(feedback) }]
+        : [];
 }
 
 /**
@@ -83,9 +115,10 @@ function pathPayload(htmlFilePath: string, filePath: string): ContentBlock {
 export function buildHtmlResult(
     filePath: string,
     html: string,
-    returnMode: ReturnMode
+    returnMode: ReturnMode,
+    feedback: QualityFeedback = {}
 ): ContentBlock[] {
-    const paths = pathPayload(filePath, filePath);
+    const paths = pathPayload(filePath, filePath, feedback);
     const canInline = html.length < 200_000;
 
     if (returnMode === "path") {
@@ -93,7 +126,9 @@ export function buildHtmlResult(
     }
 
     if (returnMode === "content") {
-        return canInline ? [{ type: "text", text: html }] : [paths];
+        return canInline
+            ? [{ type: "text", text: html }, ...feedbackBlock(feedback)]
+            : [paths];
     }
 
     // both
@@ -114,9 +149,10 @@ export function buildImageResult(
     htmlFilePath: string,
     imagePath: string,
     exported: { buffer: Buffer; mimeType: string },
-    returnMode: ReturnMode
+    returnMode: ReturnMode,
+    feedback: QualityFeedback = {}
 ): ContentBlock[] {
-    const paths = pathPayload(htmlFilePath, imagePath);
+    const paths = pathPayload(htmlFilePath, imagePath, feedback);
     const imageBlock: ContentBlock = {
         type: "image",
         data: exported.buffer.toString("base64"),
@@ -127,7 +163,7 @@ export function buildImageResult(
         return [paths];
     }
     if (returnMode === "content") {
-        return [imageBlock];
+        return [imageBlock, ...feedbackBlock(feedback)];
     }
     return [paths, imageBlock];
 }
@@ -162,6 +198,14 @@ export class MarkmapToolRegistry extends ToolRegistry {
                 )
         };
 
+        // The bypass only exists while the server enforces the check.
+        if ((this.context.quality ?? "enforce") === "enforce") {
+            inputSchema.skipQualityCheck = z
+                .boolean()
+                .optional()
+                .describe(SKIP_QUALITY_DESCRIPTION);
+        }
+
         // `open` is only exposed when server open mode is `agent`
         if (this.context.open === "agent") {
             inputSchema.open = z
@@ -194,6 +238,12 @@ export class MarkmapToolRegistry extends ToolRegistry {
                     | undefined;
                 const filename = args.filename as string | undefined;
                 const openParam = args.open as boolean | undefined;
+                const serverQuality = this.context.quality ?? "enforce";
+                const quality =
+                    serverQuality === "enforce" &&
+                    args.skipQualityCheck === true
+                        ? "off"
+                        : serverQuality;
                 const outputFormat = format ?? "html";
                 const { open: serverOpen, returnMode, offline } = this.context;
                 const shouldOpen = resolveOpen(serverOpen, openParam);
@@ -229,15 +279,18 @@ export class MarkmapToolRegistry extends ToolRegistry {
                         content,
                         output: htmlPath,
                         openIt: shouldOpen && outputFormat === "html",
-                        offline
+                        offline,
+                        quality
                     });
+                    const feedback = qualityFeedback(result.quality, quality);
 
                     if (outputFormat === "html") {
                         return {
                             content: buildHtmlResult(
                                 result.filePath,
                                 result.content,
-                                returnMode
+                                returnMode,
+                                feedback
                             )
                         };
                     }
@@ -264,10 +317,26 @@ export class MarkmapToolRegistry extends ToolRegistry {
                             result.filePath,
                             imagePath,
                             exported,
-                            returnMode
+                            returnMode,
+                            feedback
                         )
                     };
                 } catch (error: unknown) {
+                    if (error instanceof QualityCheckError) {
+                        return {
+                            isError: true,
+                            content: [
+                                {
+                                    type: "text",
+                                    text: JSON.stringify(
+                                        describeRejection(error.report),
+                                        null,
+                                        2
+                                    )
+                                }
+                            ]
+                        };
+                    }
                     const message =
                         error instanceof Error ? error.message : String(error);
                     return {

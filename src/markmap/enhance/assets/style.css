@@ -614,6 +614,21 @@ body.mme-panel-open .mme-zoombar {
     font-weight: 650;
     font-size: 14px;
 }
+.mme-card-detail {
+    position: relative;
+    max-height: 11em;
+    overflow: hidden;
+    color: var(--mme-fg-2);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.mme-card-detail.mme-clipped::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2.4em;
+    background: linear-gradient(transparent, var(--mme-surface));
+}
 .mme-card-meta {
     margin-top: 6px;
     color: var(--mme-muted);
@@ -723,11 +738,75 @@ body.mme-panel-open .mme-zoombar {
     word-break: keep-all;
     overflow-wrap: anywhere;
 }
-.mme-detail p {
+
+/* Detail content is written by agents in whatever structure fits it, so every
+   block type must read well in both the card preview and the side panel. */
+.mme-detail p,
+.mme-card-detail p {
     margin: 0 0 8px;
 }
-.mme-detail a {
+.mme-detail > :last-child,
+.mme-card-detail > :last-child {
+    margin-bottom: 0;
+}
+.mme-detail a,
+.mme-card-detail a {
     color: var(--mme-accent);
+}
+.mme-detail strong,
+.mme-card-detail strong {
+    color: var(--mme-fg);
+    font-weight: 650;
+}
+.mme-detail ul,
+.mme-detail ol,
+.mme-card-detail ul,
+.mme-card-detail ol {
+    margin: 0 0 8px;
+    padding-left: 20px;
+}
+.mme-detail li,
+.mme-card-detail li {
+    margin: 2px 0;
+}
+.mme-detail li > ul,
+.mme-detail li > ol,
+.mme-card-detail li > ul,
+.mme-card-detail li > ol {
+    margin: 2px 0 0;
+}
+.mme-detail code,
+.mme-card-detail code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--mme-code-bg);
+    font: 0.92em/1.4 var(--mme-mono);
+    word-break: break-all;
+}
+.mme-detail blockquote,
+.mme-card-detail blockquote {
+    margin: 0 0 8px;
+    padding-left: 10px;
+    border-left: 3px solid var(--mme-border);
+    color: var(--mme-muted);
+}
+.mme-detail h1,
+.mme-detail h2,
+.mme-detail h3,
+.mme-detail h4,
+.mme-card-detail h1,
+.mme-card-detail h2,
+.mme-card-detail h3,
+.mme-card-detail h4 {
+    margin: 10px 0 4px;
+    font-size: 1em;
+    font-weight: 650;
+    color: var(--mme-fg);
+}
+.mme-detail hr {
+    margin: 10px 0;
+    border: 0;
+    border-top: 1px solid var(--mme-border);
 }
 .mme-detail img {
     max-width: 100%;
@@ -736,21 +815,49 @@ body.mme-panel-open .mme-zoombar {
     cursor: zoom-in;
 }
 .mme-detail pre,
+.mme-card-detail pre,
 .mme-panel-title pre {
     overflow: auto;
+    margin: 0 0 8px;
     padding: 8px 10px;
     border-radius: 6px;
     background: var(--mme-code-bg);
     font: 12.5px/1.55 var(--mme-mono);
 }
-.mme-detail table {
+.mme-detail pre code,
+.mme-card-detail pre code {
+    padding: 0;
+    background: none;
+    word-break: normal;
+}
+.mme-detail table,
+.mme-card-detail table {
+    display: block;
+    max-width: 100%;
+    margin: 0 0 8px;
+    overflow-x: auto;
     border-collapse: collapse;
     font-size: 13px;
 }
 .mme-detail th,
-.mme-detail td {
+.mme-detail td,
+.mme-card-detail th,
+.mme-card-detail td {
     padding: 4px 8px;
     border: 1px solid var(--mme-border);
+    text-align: left;
+    vertical-align: top;
+}
+.mme-detail th,
+.mme-card-detail th {
+    background: var(--mme-code-bg);
+    color: var(--mme-fg);
+    font-weight: 650;
+    white-space: nowrap;
+}
+.mme-detail tbody tr:nth-child(even) td,
+.mme-card-detail tbody tr:nth-child(even) td {
+    background: color-mix(in srgb, var(--mme-code-bg) 45%, transparent);
 }
 .mme-panel .mme-list {
     display: flex;

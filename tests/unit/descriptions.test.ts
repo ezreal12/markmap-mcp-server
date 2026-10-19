@@ -5,6 +5,7 @@ import {
     INPUT_PATH_DESCRIPTION,
     MARKDOWN_PARAM_DESCRIPTION,
     SERVER_INSTRUCTIONS,
+    SKIP_QUALITY_DESCRIPTION,
     buildMarkdownToolDescription,
     buildOrganizePrompt
 } from "../../src/mcp/tools/descriptions.js";
@@ -46,10 +47,23 @@ describe("markdown_to_mindmap description", () => {
         }
     });
 
-    it("points to the syntax reference and the markmap options", () => {
+    it("points to the syntax reference", () => {
         const text = buildMarkdownToolDescription(contexts[0]);
         expect(text).toContain("markdown parameter");
-        expect(text).toContain('"markmap:"');
+    });
+
+    it("states the authoring rules the quality check enforces", () => {
+        const text = buildMarkdownToolDescription(contexts[0]);
+        for (const phrase of [
+            "short phrases",
+            "node detail",
+            "structure you design",
+            "never a paragraph",
+            "even if the user says to include everything",
+            "rejected"
+        ]) {
+            expect(text).toContain(phrase);
+        }
     });
 
     it("states the network requirement of the HTML", () => {
@@ -73,14 +87,19 @@ describe("markdown_to_mindmap description", () => {
 describe("markdown parameter description", () => {
     it("covers every Markdown feature with its exact syntax", () => {
         for (const token of [
-            '"  > text"',
+            '"  > ..."',
             "- [x]",
             "- [ ]",
             "![alt text](url)",
             '"+N more"',
             "initialExpandLevel",
             "maxWidth",
-            "title: Page title"
+            "title: Page title",
+            "Detail structure",
+            "do not write a paragraph",
+            "table",
+            "labelled lines",
+            "even when the user asks to include everything"
         ]) {
             expect(MARKDOWN_PARAM_DESCRIPTION).toContain(token);
         }
@@ -92,7 +111,12 @@ describe("markdown parameter description", () => {
     });
 
     it("stays readable as a single schema description", () => {
-        expect(MARKDOWN_PARAM_DESCRIPTION.length).toBeLessThanOrEqual(1500);
+        expect(MARKDOWN_PARAM_DESCRIPTION.length).toBeLessThanOrEqual(2000);
+    });
+
+    it("warns against using the bypass to get past a rejection", () => {
+        expect(SKIP_QUALITY_DESCRIPTION).toContain("ONLY");
+        expect(SKIP_QUALITY_DESCRIPTION).toContain("fix the Markdown");
     });
 });
 
@@ -112,5 +136,6 @@ describe("mindmap_from_content prompt", () => {
         expect(text).toContain("- [ ]");
         expect(text).toContain("alt text");
         expect(text).toContain("htmlFilePath");
+        expect(text).toContain("Do not write the detail as a paragraph");
     });
 });
