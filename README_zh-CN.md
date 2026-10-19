@@ -119,6 +119,20 @@ node build/index.js
 - 「将 `./notes/architecture.md` 转成导图。」
 - 「根据下面大纲生成 PNG 思维导图，直接在对话里展示。」
 
+## 推荐搭配：Superpowers
+
+本服务器可以独立使用。如果你通过 LLM 编码智能体（Claude Code、OpenAI Codex、OpenCode 等）来调用它，**推荐**同时安装 [obra/superpowers](https://github.com/obra/superpowers)（MIT 许可）。它是一套技能框架，引导智能体完成头脑风暴、方案规划、测试驱动开发和代码审查。这些流程会产出结构化的大纲与计划，正是本服务器擅长转换为思维导图的内容。
+
+Superpowers 是**可选项**，**不随本项目一起分发**；请在你使用的每个智能体中分别安装：
+
+| 智能体       | 安装方式                                                                                                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code  | `/plugin install superpowers@claude-plugins-official`（或先执行 `/plugin marketplace add obra/superpowers-marketplace`，再执行 `/plugin install superpowers@superpowers-marketplace`） |
+| OpenAI Codex | Codex 应用：Plugins → Coding → Superpowers → `+`。Codex CLI：运行 `/plugins`，搜索 `superpowers`，选择 **Install Plugin**                                                              |
+| OpenCode     | 对 OpenCode 说：`Fetch and follow instructions from https://raw.githubusercontent.com/obra/superpowers/refs/heads/main/.opencode/INSTALL.md`                                           |
+
+其他智能体（Cursor、Gemini CLI、GitHub Copilot CLI 等）请参阅 [Superpowers 安装指南](https://github.com/obra/superpowers#installation)。安装方式可能随版本变化，请以该指南为准。
+
 ## 可用工具
 
 ### `markdown_to_mindmap`

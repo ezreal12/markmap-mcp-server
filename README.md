@@ -138,6 +138,20 @@ Generated HTML always includes the markmap toolbar, English export labels, and f
 - “Convert `./notes/architecture.md` to a mind map.”
 - “Generate a PNG mind map of this outline for the chat.”
 
+## Recommended: use with Superpowers
+
+This server works on its own. When you drive it from an LLM coding agent (Claude Code, OpenAI Codex, OpenCode, ...) we **recommend** also installing [obra/superpowers](https://github.com/obra/superpowers) (MIT), a skills framework that guides agents through brainstorming, planning, test-driven development and review. Those workflows produce structured outlines and plans, which is exactly the kind of content this server turns into mind maps (see [Enhanced template](#enhanced-template) for the Markdown extras that make the maps richer).
+
+Superpowers is **optional** and is **not bundled** with this project; install it separately in each agent you use:
+
+| Agent        | Install                                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code  | `/plugin install superpowers@claude-plugins-official` (or `/plugin marketplace add obra/superpowers-marketplace`, then `/plugin install superpowers@superpowers-marketplace`) |
+| OpenAI Codex | Codex app: Plugins → Coding → Superpowers → `+`. Codex CLI: run `/plugins`, search `superpowers`, choose **Install Plugin**                                                   |
+| OpenCode     | Tell OpenCode: `Fetch and follow instructions from https://raw.githubusercontent.com/obra/superpowers/refs/heads/main/.opencode/INSTALL.md`                                   |
+
+Other agents (Cursor, Gemini CLI, GitHub Copilot CLI, ...) are covered in the [Superpowers installation guide](https://github.com/obra/superpowers#installation). Install methods change over time, so treat that guide as the source of truth.
+
 ## Available Tools
 
 ### `markdown_to_mindmap`
