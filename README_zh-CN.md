@@ -133,6 +133,15 @@ Superpowers 是**可选项**，**不随本项目一起分发**；请在你使用
 
 其他智能体（Cursor、Gemini CLI、GitHub Copilot CLI 等）请参阅 [Superpowers 安装指南](https://github.com/obra/superpowers#installation)。安装方式可能随版本变化，请以该指南为准。
 
+## 故障排查：智能体称 MCP 不可用
+
+智能体有时会报告本服务器"未加载"，而真正的原因是调用方式有误。请先检查：
+
+- **使用原生工具名调用**：`markmap-dev_markdown_to_mindmap`（服务器名 + `_` + 工具名）。在 OpenCode 中，`skill_mcp` 只能访问已加载技能声明的 MCP 服务器，即使本服务器已连接，它也会返回 `MCP server "markmap-dev" not found`。可在项目的 OpenCode 配置中设置 `"tools": { "skill_mcp": false }` 将其禁用。
+- **`list_mcp_resources` 返回 "does not support resources"** 属于正常现象。本服务器只提供工具和提示词，不提供资源。
+- **检查连接状态**：使用 `claude mcp get markmap-dev`（Claude Code）或 `opencode mcp list`（OpenCode），而不是依据其他工具的错误信息。
+- **只传一个输入来源**：文件用 `inputPath`，内联文本用 `markdown`。两者同时传入时以 `markdown` 为准，文件会被忽略。
+
 ## 可用工具
 
 ### `markdown_to_mindmap`

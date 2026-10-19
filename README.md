@@ -152,6 +152,37 @@ Superpowers is **optional** and is **not bundled** with this project; install it
 
 Other agents (Cursor, Gemini CLI, GitHub Copilot CLI, ...) are covered in the [Superpowers installation guide](https://github.com/obra/superpowers#installation). Install methods change over time, so treat that guide as the source of truth.
 
+## Troubleshooting: an agent says the MCP is unavailable
+
+Agents sometimes report that this server is "not loaded" when the real cause is how they called it. Check these first:
+
+- **Call tools by their native name** — `markmap-dev_markdown_to_mindmap` (server name + `_` + tool name). In OpenCode, `skill_mcp` only reaches MCP servers declared by loaded skills, so it returns `MCP server "markmap-dev" not found` even when this server is connected. Disable it for a project with the OpenCode config `"tools": { "skill_mcp": false }`.
+- **`list_mcp_resources` → "does not support resources"** is expected. This server exposes tools and prompts only, not resources.
+- **Check the connection** with `claude mcp get markmap-dev` (Claude Code) or `opencode mcp list` (OpenCode), not with an unrelated tool's error.
+- **Pass one input source** — `inputPath` for a file, or `markdown` for inline text. If both are given, `markdown` wins and the file is ignored.
+
+Example OpenCode project config (`opencode.json`) that also keeps agents on the native tool:
+
+```json
+{
+  "mcp": {
+    "markmap-dev": {
+      "type": "local",
+      "command": [
+        "node",
+        "/absolute/path/to/markmap-mcp-server/build/index.js"
+      ],
+      "enabled": true,
+      "timeout": 30000
+    }
+  },
+  "tools": { "skill_mcp": false },
+  "instructions": ["markmap-mcp-usage.md"]
+}
+```
+
+`instructions` loads an extra file alongside `AGENTS.md`; put the tool-usage rules above in that file.
+
 ## Available Tools
 
 ### `markdown_to_mindmap`
