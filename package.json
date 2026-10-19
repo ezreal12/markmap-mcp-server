@@ -17,7 +17,7 @@
     "scripts": {
         "test": "vitest run | pino-pretty",
         "test:watch": "vitest watch",
-        "build": "tsc && chmod u+x build/index.js",
+        "build": "tsc && node scripts/copy-assets.mjs && chmod u+x build/index.js",
         "start": "node build/index.js",
         "dev": "tsc-watch --onSuccess \"node build/index.js\" | pino-pretty",
         "format": "prettier --write . --ignore-path .gitignore",

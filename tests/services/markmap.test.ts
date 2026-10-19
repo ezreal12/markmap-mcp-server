@@ -45,14 +45,14 @@ describe("createMarkmap", () => {
         expect(result.filePath).toBe(output);
         const html = await readFile(output, "utf8");
         expect(html).toContain("</html>");
-        expect(html).toContain("mm-export-toolbar");
+        expect(html).toContain("window.mmExport");
         expect(html).not.toMatch(
             /<textarea id="original-markdown"[^>]*>[\s\S]*<\/textarea><img/
         );
         expect(html).toContain("&lt;&#47;textarea");
     });
 
-    it("uses English labels and expands all nodes by default", async () => {
+    it("keeps English export labels and uses the readable view defaults", async () => {
         const dir = await mkdtemp(join(tmpdir(), "markmap-test-"));
         const output = join(dir, "defaults.html");
 
@@ -63,7 +63,9 @@ describe("createMarkmap", () => {
 
         expect(result.content).toContain("Export PNG");
         expect(result.content).toContain("Copy Markdown");
-        expect(result.content).toContain('"initialExpandLevel":-1');
+        // Deep branches start folded; front matter can override this.
+        expect(result.content).toContain('"initialExpandLevel":6');
+        expect(result.content).toContain('"maxWidth":320');
     });
 
     it("can inline assets when offline=true", async () => {

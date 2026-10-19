@@ -16,7 +16,11 @@ import { Transformer, builtInPlugins } from "markmap-lib";
 import { baseJsPaths, fillTemplate } from "markmap-render";
 import open from "open";
 
-import { escapeTextareaContent } from "./escape.js";
+import logger from "../utils/logger.js";
+import { extractHeadingDetails } from "./enhance/headingDetails.js";
+import { htmlToText } from "./enhance/text.js";
+import { enhanceTree } from "./enhance/tree.js";
+import { escapeHtml, escapeTextareaContent } from "./escape.js";
 import { getToolbarLabels } from "./i18n.js";
 
 const require = createRequire(import.meta.url);
@@ -40,6 +44,42 @@ export interface CreateMarkmapOptions {
 export interface CreateMarkmapResult {
     filePath: string;
     content: string;
+}
+
+/** Defaults for markmap-view; front matter `markmap:` options override them. */
+const DEFAULT_VIEW_OPTIONS: Record<string, unknown> = {
+    maxWidth: 320,
+    initialExpandLevel: 6,
+    maxInitialScale: 1.4,
+    spacingVertical: 8,
+    paddingX: 10
+};
+
+/** Levels below the root shown at first on small screens (unless overridden). */
+const MOBILE_INITIAL_LEVEL = 2;
+
+let enhanceAssetsPromise: Promise<{ css: string; js: string }> | undefined;
+
+function loadEnhanceAssets(): Promise<{ css: string; js: string }> {
+    enhanceAssetsPromise ??= Promise.all([
+        fs.readFile(
+            new URL("./enhance/assets/style.css", import.meta.url),
+            "utf8"
+        ),
+        fs.readFile(
+            new URL("./enhance/assets/client.js", import.meta.url),
+            "utf8"
+        )
+    ]).then(([css, js]) => ({ css, js }));
+    return enhanceAssetsPromise;
+}
+
+/** JSON for an inline <script>: keeps `</script>` and `<!--` inert. */
+function serializeForScript(value: unknown): string {
+    return JSON.stringify(value)
+        .replace(/</g, "\\u003c")
+        .replace(/\u2028/g, "\\u2028")
+        .replace(/\u2029/g, "\\u2029");
 }
 
 function localProvider(path: string): string {
@@ -111,49 +151,28 @@ async function inlineAssets(assets: {
     return { scripts, styles };
 }
 
-function buildExportToolbarScript(
+function buildExportScript(
     labels: ReturnType<typeof getToolbarLabels>
 ): string {
     return `
     <script>
       (function() {
         const labels = ${JSON.stringify(labels)};
-        const exportToolbar = document.createElement('div');
-        exportToolbar.className = 'mm-export-toolbar';
-        document.body.appendChild(exportToolbar);
-
-        function addBtn(className, text, title, onClick) {
-          const btn = document.createElement('button');
-          btn.className = 'mm-export-btn ' + className;
-          btn.textContent = text;
-          btn.title = title;
-          btn.onclick = onClick;
-          exportToolbar.appendChild(btn);
-          return btn;
-        }
-
-        addBtn('png-export', labels.exportPng, labels.pngTitle, () => exportToImage('png'));
-        addBtn('jpg-export', labels.exportJpg, labels.jpgTitle, () => exportToImage('jpeg'));
-        addBtn('svg-export', labels.exportSvg, labels.svgTitle, () => exportToImage('svg'));
-        const copyBtn = addBtn('mm-copy-btn copy-markdown', labels.copyMarkdown, labels.copyTitle, copyOriginalMarkdown);
+        const local = () => window.mmeT || {};
+        const notify = (msg) => {
+          if (window.mmeToast) window.mmeToast(msg);
+          else alert(msg);
+        };
 
         function copyOriginalMarkdown() {
           try {
             const markdownElement = document.getElementById('original-markdown');
             if (!markdownElement) throw new Error('Original Markdown content not found');
             navigator.clipboard.writeText(markdownElement.value)
-              .then(() => {
-                const originalText = copyBtn.textContent;
-                copyBtn.textContent = labels.copied;
-                copyBtn.style.backgroundColor = '#2ecc71';
-                setTimeout(() => {
-                  copyBtn.textContent = originalText;
-                  copyBtn.style.backgroundColor = '';
-                }, 2000);
-              })
-              .catch(() => alert(labels.copyFailed));
+              .then(() => notify(local().copied || labels.copied))
+              .catch(() => notify(local().copyFailed || labels.copyFailed));
           } catch (e) {
-            alert(labels.copyError + (e && e.message ? e.message : e));
+            notify(labels.copyError + (e && e.message ? e.message : e));
           }
         }
 
@@ -161,6 +180,8 @@ function buildExportToolbarScript(
           try {
             const node = window.mm.svg._groups[0][0];
             if (!node) throw new Error('Cannot find mind map SVG element');
+            if (window.mmeBeforeExport) window.mmeBeforeExport();
+            const finish = () => { if (window.mmeAfterExport) window.mmeAfterExport(); };
             window.mm.fit().then(() => {
               const options = {
                 backgroundColor: '#ffffff',
@@ -180,68 +201,25 @@ function buildExportToolbarScript(
                 link.download = 'markmap-' + timestamp + '.' + ext;
                 link.href = dataUrl;
                 link.click();
-              }).catch((err) => console.error('Export failed:', err));
+              }).catch((err) => {
+                console.error('Export failed:', err);
+                notify(labels.exportFailed + (err && err.message ? err.message : err));
+              }).finally(finish);
             });
           } catch (e) {
-            alert(labels.exportFailed + (e && e.message ? e.message : e));
+            if (window.mmeAfterExport) window.mmeAfterExport();
+            notify(labels.exportFailed + (e && e.message ? e.message : e));
           }
         }
+
+        window.mmExport = {
+          png: () => exportToImage('png'),
+          jpg: () => exportToImage('jpeg'),
+          svg: () => exportToImage('svg'),
+          copy: copyOriginalMarkdown
+        };
       })();
     </script>
-  `;
-}
-
-function buildExportToolbarStyles(): string {
-    return `
-    <style>
-      .mm-export-toolbar {
-        position: fixed;
-        bottom: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 1000;
-        background: rgba(255, 255, 255, 0.9);
-        border-radius: 8px;
-        padding: 8px 16px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-        display: flex;
-        gap: 10px;
-      }
-      .mm-export-btn {
-        padding: 6px 12px;
-        border: none;
-        border-radius: 4px;
-        background-color: #3498db;
-        color: white;
-        cursor: pointer;
-        font-size: 14px;
-        transition: background-color 0.3s;
-      }
-      .mm-export-btn:hover { background-color: #2980b9; }
-      .mm-copy-btn { background-color: #27ae60; }
-      .mm-copy-btn:hover { background-color: #219653; }
-      @media print {
-        .mm-export-toolbar, .mm-toolbar { display: none !important; }
-        svg.markmap, svg#mindmap, #mindmap svg {
-          display: block !important;
-          visibility: visible !important;
-          opacity: 1 !important;
-          height: 100vh !important;
-          width: 100% !important;
-          max-width: 100% !important;
-          max-height: 100vh !important;
-          overflow: visible !important;
-          page-break-inside: avoid !important;
-        }
-        body, html {
-          height: 100% !important;
-          width: 100% !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          overflow: visible !important;
-        }
-      }
-    </style>
   `;
 }
 
@@ -280,7 +258,19 @@ export async function createMarkmap(
         }
     }
 
-    const { root, features, frontmatter } = transformer.transform(content);
+    const {
+        root: sourceRoot,
+        features,
+        frontmatter
+    } = transformer.transform(content);
+    const { root, warnings } = enhanceTree(sourceRoot, {
+        headingDetails: extractHeadingDetails(content, (md) =>
+            transformer.md.render(md)
+        )
+    });
+    for (const warning of warnings) {
+        logger.warn(warning);
+    }
 
     const renderToolbar = () => {
         // Serialized into HTML by fillTemplate; runs in the browser.
@@ -289,13 +279,8 @@ export async function createMarkmap(
         const tb = new markmap.Toolbar();
         tb.attach(mm);
         const el = tb.render();
-        el.setAttribute("style", "position:absolute;bottom:20px;right:20px");
+        el.classList.add("mme-zoombar");
         document.body.append(el);
-        setTimeout(() => {
-            if (mm && typeof mm.fit === "function") {
-                mm.fit();
-            }
-        }, 1200);
     };
 
     const toolbarAssets = {
@@ -341,27 +326,60 @@ export async function createMarkmap(
             ?.markmap ?? {};
 
     const jsonOptions: Record<string, unknown> = {
-        ...frontmatterOptions,
-        initialExpandLevel: -1
+        ...DEFAULT_VIEW_OPTIONS,
+        ...frontmatterOptions
     };
 
-    const html = fillTemplate(root, assets, {
+    const meta = frontmatter as Record<string, unknown> | undefined;
+    const frontTitle = meta?.title ? String(meta.title) : "";
+    const description = meta?.description ? String(meta.description) : "";
+    const byline = [meta?.author, meta?.date]
+        .filter(Boolean)
+        .map((v) =>
+            v instanceof Date ? v.toISOString().slice(0, 10) : String(v)
+        )
+        .join(" · ");
+    const title = frontTitle || htmlToText(sourceRoot.content) || "Markmap";
+
+    const enhanceConfig = {
+        title,
+        header:
+            frontTitle || description
+                ? { title: frontTitle, description, meta: byline }
+                : null,
+        mobileLevel:
+            frontmatterOptions.initialExpandLevel === undefined
+                ? MOBILE_INITIAL_LEVEL
+                : null,
+        hasTasks: Boolean(
+            (root.payload as { tasks?: unknown } | undefined)?.tasks
+        )
+    };
+
+    const rendered = fillTemplate(root, assets, {
         baseJs: [],
         jsonOptions,
         urlBuilder: transformer.urlBuilder
     });
+    const html = rendered.replace(
+        /<title>[^<]*<\/title>/,
+        () => `<title>${escapeHtml(title)}</title>`
+    );
 
     const labels = getToolbarLabels();
     const htmlToImageTag = await resolveHtmlToImageTag(offline);
+    const enhanceAssets = await loadEnhanceAssets();
     const additionalCode = `
     ${htmlToImageTag}
     <textarea id="original-markdown" style="display:none;">${escapeTextareaContent(content)}</textarea>
-    ${buildExportToolbarStyles()}
-    ${buildExportToolbarScript(labels)}
+    <style id="mme-style">${enhanceAssets.css}</style>
+    ${buildExportScript(labels)}
+    <script>window.__MM_ENHANCE__ = ${serializeForScript(enhanceConfig)};</script>
+    <script id="mme-client">${enhanceAssets.js}</script>
   `;
 
     const updatedContent = html.includes("</body>")
-        ? html.replace("</body>", `${additionalCode}\n</body>`)
+        ? html.replace("</body>", () => `${additionalCode}\n</body>`)
         : `${html}\n${additionalCode}`;
 
     await fs.writeFile(filePath, updatedContent, "utf8");

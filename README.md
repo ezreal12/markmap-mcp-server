@@ -16,10 +16,29 @@ Markmap MCP Server is based on the [Model Context Protocol (MCP)](https://modelc
 - **Agent-friendly returns**: Return a file path, inline HTML, and/or image content (configured at startup)
 - **Server-side export**: Export PNG / JPG / SVG via Playwright for chat/inline preview
 - **Browser preview**: Configurable open behavior — always, never, or agent-decided (startup setting)
-- **Browser export toolbar**: When viewing HTML, also export PNG/JPG/SVG or copy Markdown in the page UI
+- **Browser export menu**: When viewing HTML, also export PNG/JPG/SVG or copy Markdown from the page UI
+- **Enhanced template**: Depth-aware typography, wrapped long text, readable code/tables/images, hover cards, a node detail panel, search, level controls and keyboard/screen-reader navigation (see below)
 - **Offline HTML**: Startup `--offline` inlines assets so the page works without CDN access
 - **File workflows**: Read from `inputPath`, list recent outputs, clean up old files
 - **Privacy-first**: Fully local conversion; no cloud mind-map API
+
+## Enhanced template
+
+The generated HTML adds the following on top of stock markmap. Everything is optional and degrades to a plain mind map when the Markdown does not use it.
+
+| Markdown                                                                        | Result                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Indented blockquote under a list item, or a blockquote directly under a heading | Node **details**: hover card, `ⓘ` marker, and the side panel (bottom sheet on phones). Click a label to select it; click the circle to fold/unfold                                                                                            |
+| `- [x] done` / `- [ ] todo`                                                     | Checkbox rendering, per-branch progress (`2/3`) and a "show open tasks only" filter                                                                                                                                                           |
+| More than 8 siblings                                                            | The first 6 stay visible and a dashed "+N more" button (a leaf next to its siblings, never a parent) reveals the rest in the same column; a matching "N fewer" button folds them again. Search and panel links expand the group automatically |
+| Folded branch                                                                   | `+N` badge with the number of hidden descendants; hover shows a preview                                                                                                                                                                       |
+| Front matter `title` / `description` / `author` / `date`                        | Page `<title>` and a header card                                                                                                                                                                                                              |
+| Front matter `markmap:` (e.g. `maxWidth`, `initialExpandLevel`)                 | Overrides the defaults (`maxWidth: 320`, `initialExpandLevel: 6`)                                                                                                                                                                             |
+| Links / images                                                                  | Links open in a new tab; images are capped in size, click to enlarge, `alt` becomes a caption (a warning is logged when `alt` is missing)                                                                                                     |
+
+Keyboard: `/` or `Ctrl/Cmd+K` search, `Enter`/`Shift+Enter` next/previous match, arrow keys move through the tree (`→` expand/enter, `←` collapse/parent), `Enter` opens the panel, `Space` folds, `Esc` closes. Nodes are exposed as an ARIA `tree`. On phones (≤640px) only the first two levels are shown initially.
+
+Development: `npm run build` copies the browser assets (`src/markmap/enhance/assets`) next to the compiled output, and `node scripts/render-sample.mjs tests/fixtures/showcase.md out.html` renders a sample page without running the MCP server.
 
 ## Prerequisites
 

@@ -16,6 +16,11 @@ export default defineConfig([
     },
     tseslint.configs.recommended,
     {
+        // Browser runtime shipped inside the generated HTML; not part of the TS build.
+        files: ["src/markmap/enhance/assets/**/*.js"],
+        rules: { "@typescript-eslint/ban-ts-comment": "off" }
+    },
+    {
         files: ["**/*.ts"],
         rules: {
             "@typescript-eslint/no-explicit-any": "off",

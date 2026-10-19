@@ -85,7 +85,7 @@ export async function exportMarkmapImage(
         // Hide toolbars for clean export
         await page.addStyleTag({
             content: `
-              .mm-export-toolbar, .mm-toolbar { display: none !important; }
+              .mme-ui, .mm-toolbar { display: none !important; }
               body, html { margin: 0; padding: 0; background: #fff; }
             `
         });

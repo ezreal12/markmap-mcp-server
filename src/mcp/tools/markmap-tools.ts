@@ -157,6 +157,11 @@ export class MarkmapToolRegistry extends ToolRegistry {
 
 Use when the user wants a visual mind map/outline of structured content (architecture, plans, notes, hierarchies), or asks to visualize / mindmap / diagram. Do not use for flat unstructured text (restructure first), or to list/read existing outputs (use list_mindmaps / get_mindmap).
 
+Optional Markdown extras the template renders:
+- Node details: an indented blockquote ("  > text") under a list item, or a blockquote directly under a heading. Shown on hover and in the side panel.
+- Task lists ("- [x] done", "- [ ] todo") show per-branch progress. Always give images alt text.
+- Front matter: title/description/author/date appear in a header; "markmap:" options (maxWidth, initialExpandLevel) override defaults.
+
 Behavior:
 - WRITES files under the configured output dir. HTML is always written; image formats write an extra file. Reusing filename overwrites.
 - html is fast (<1s). png/svg/jpg launch headless Chromium via Playwright (5–15s; requires: npm install playwright && npx playwright install chromium).

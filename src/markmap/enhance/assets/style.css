@@ -1,0 +1,965 @@
+/* markmap-mcp-server: enhanced template styles.
+   Colors and sizes are CSS variables so a theme (e.g. dark) is a variable swap. */
+
+:root {
+    --mme-fg: #1f2328;
+    --mme-fg-2: #2f353b;
+    --mme-muted: #57606a;
+    --mme-surface: #ffffff;
+    --mme-surface-2: #f6f8fa;
+    --mme-border: #d0d7de;
+    --mme-accent: #0969da;
+    --mme-accent-soft: rgba(9, 105, 218, 0.12);
+    --mme-ok: #1a7f37;
+    --mme-code-bg: #eff2f5;
+    --mme-hover-bg: rgba(9, 105, 218, 0.08);
+    --mme-match-bg: #fff3b0;
+    --mme-active-bg: #ffd33d;
+    --mme-shadow: 0 8px 24px rgba(31, 35, 40, 0.16);
+    --mme-radius: 8px;
+    --mme-panel-width: min(380px, 92vw);
+    --mme-top: 60px;
+    --mme-font:
+        "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic",
+        system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mme-mono:
+        ui-monospace, SFMono-Regular, Menlo, Consolas, "D2Coding", monospace;
+}
+
+html,
+body {
+    background: var(--mme-surface);
+    font-family: var(--mme-font);
+}
+
+/* ---------- Map: typography by depth ---------- */
+
+/* The map lives below the floating header/toolbar so fit() never tucks nodes under them. */
+svg#mindmap {
+    position: fixed;
+    top: var(--mme-top);
+    left: 0;
+    width: 100vw;
+    height: calc(100vh - var(--mme-top));
+}
+
+svg#mindmap.markmap {
+    --markmap-font: 400 16px/1.45 var(--mme-font);
+    --markmap-text-color: var(--mme-fg);
+    --markmap-code-bg: var(--mme-code-bg);
+    --markmap-code-color: #24292f;
+    --markmap-a-color: var(--mme-accent);
+    --markmap-a-hover-color: #0550ae;
+    --markmap-highlight-node-bg: var(--mme-accent-soft);
+    outline: none;
+}
+
+#mindmap .markmap-foreign {
+    font-family: var(--mme-font);
+    line-height: 1.45;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    color: var(--mme-muted);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+#mindmap .markmap-foreign > div > div {
+    padding: 2px 4px;
+    border-radius: 6px;
+    transition: background-color 0.12s;
+}
+
+#mindmap g[data-depth="1"] > .markmap-foreign {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--mme-fg);
+}
+#mindmap g[data-depth="2"] > .markmap-foreign {
+    font-size: 20px;
+    font-weight: 650;
+    color: var(--mme-fg);
+}
+#mindmap g[data-depth="3"] > .markmap-foreign {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--mme-fg-2);
+}
+#mindmap g[data-depth="4"] > .markmap-foreign {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--mme-fg-2);
+}
+
+#mindmap .markmap-foreign a {
+    color: var(--mme-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* ---------- Map: hover, focus, selection, search ---------- */
+
+#mindmap g.markmap-node:hover > .markmap-foreign > div > div {
+    background: var(--mme-hover-bg);
+}
+#mindmap g.markmap-node {
+    outline: none;
+}
+#mindmap g.markmap-node:focus-visible > .markmap-foreign > div > div {
+    outline: 2px solid var(--mme-accent);
+    outline-offset: 1px;
+}
+#mindmap .markmap-highlight rect {
+    fill: var(--mme-accent-soft);
+    stroke: var(--mme-accent);
+    stroke-width: 1.5;
+    rx: 8;
+    ry: 8;
+}
+
+#mindmap g.markmap-node,
+#mindmap path.markmap-link {
+    transition: opacity 0.15s;
+}
+#mindmap.mme-focusing g.markmap-node:not(.mme-on-path),
+#mindmap.mme-focusing path.markmap-link:not(.mme-on-path) {
+    opacity: 0.3;
+}
+
+#mindmap.mme-searching g.markmap-node:not(.mme-match):not(.mme-anc),
+#mindmap.mme-searching path.markmap-link:not(.mme-anc) {
+    opacity: 0.35;
+}
+#mindmap g.mme-match > .markmap-foreign > div > div {
+    background: var(--mme-match-bg);
+    box-shadow: 0 0 0 2px var(--mme-match-bg);
+}
+#mindmap g.mme-active > .markmap-foreign > div > div {
+    background: var(--mme-active-bg);
+    box-shadow: 0 0 0 2px var(--mme-active-bg);
+    outline: 2px solid #bf8700;
+}
+
+/* ---------- Map: node content ---------- */
+
+#mindmap .markmap-foreign:has(.mme-task-done) {
+    color: var(--mme-muted);
+}
+.mme-task {
+    display: inline-block;
+    position: relative;
+    box-sizing: border-box;
+    width: 15px;
+    height: 15px;
+    margin-right: 6px;
+    border: 1.5px solid #8c959f;
+    border-radius: 4px;
+    vertical-align: -2px;
+    background: var(--mme-surface);
+}
+.mme-task-done {
+    background: var(--mme-ok);
+    border-color: var(--mme-ok);
+}
+.mme-task-done::after {
+    content: "";
+    position: absolute;
+    left: 3.5px;
+    top: 0;
+    width: 4px;
+    height: 8px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.mme-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--mme-ok);
+    vertical-align: 1px;
+    white-space: nowrap;
+}
+.mme-progress i {
+    display: inline-block;
+    width: 38px;
+    height: 5px;
+    border-radius: 3px;
+    background: linear-gradient(
+        to right,
+        var(--mme-ok) var(--p, 0%),
+        var(--mme-border) var(--p, 0%)
+    );
+}
+.mme-progress b {
+    font-weight: 600;
+}
+
+.mme-count {
+    display: none;
+    margin-left: 8px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #eaeef2;
+    color: var(--mme-muted);
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: 1px;
+    white-space: nowrap;
+}
+.markmap-fold .mme-count {
+    display: inline-block;
+}
+
+.mme-info {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 15px;
+    height: 15px;
+    margin-left: 7px;
+    border: 1.5px solid var(--mme-accent);
+    border-radius: 50%;
+    color: var(--mme-accent);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 12px;
+    text-align: center;
+    vertical-align: 1px;
+}
+.mme-info::before {
+    content: "i";
+}
+
+/* "+N more" / "N fewer" buttons: leaf siblings, drawn as dashed pills so they
+   cannot be mistaken for a parent node. */
+.mme-more,
+.mme-less {
+    display: inline-block;
+    padding: 1px 10px;
+    border: 1px dashed var(--mme-accent);
+    border-radius: 999px;
+    color: var(--mme-accent);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.mme-more::before {
+    content: "+" attr(data-n) " more \25BE";
+}
+.mme-less::before {
+    content: "Show " attr(data-n) " fewer \25B4";
+}
+html[lang^="ko"] .mme-more::before {
+    content: "외 " attr(data-n) "개 더 보기 \25BE";
+}
+html[lang^="ko"] .mme-less::before {
+    content: "외 " attr(data-n) "개 접기 \25B4";
+}
+#mindmap g.markmap-node:hover .mme-more,
+#mindmap g.markmap-node:hover .mme-less {
+    background: var(--mme-accent-soft);
+}
+#mindmap g.mme-sentinel > line {
+    stroke-dasharray: 3 3;
+}
+#mindmap path.markmap-link.mme-sentinel-link {
+    stroke-dasharray: 3 4;
+    opacity: 0.85;
+}
+
+.mme-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* code, tables, images */
+
+#mindmap .markmap-foreign pre {
+    margin: 4px 0;
+}
+#mindmap .markmap-foreign pre > code {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--mme-code-bg);
+    color: #24292f;
+    font: 12.5px/1.55 var(--mme-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+#mindmap .markmap-foreign table {
+    width: 100%;
+    margin: 4px 0;
+    border: 1px solid var(--mme-border);
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+}
+#mindmap .markmap-foreign th,
+#mindmap .markmap-foreign td {
+    padding: 5px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--mme-border);
+    text-align: left;
+    color: var(--mme-fg-2);
+    font-weight: 400;
+}
+#mindmap .markmap-foreign th {
+    background: var(--mme-surface-2);
+    font-weight: 600;
+}
+#mindmap .markmap-foreign tr:last-child td {
+    border-bottom: 0;
+}
+#mindmap .markmap-foreign tbody tr:nth-child(even) td {
+    background: #fafbfc;
+}
+/* Nodes holding code or tables get a wider text column than prose. */
+#mindmap .markmap-foreign > div > div:has(pre, table) {
+    width: min(560px, 80vw);
+}
+
+#mindmap .markmap-foreign img {
+    display: block;
+    max-width: 240px;
+    max-height: 180px;
+    width: auto;
+    height: auto;
+    margin: 2px 0;
+    border-radius: 6px;
+    object-fit: contain;
+    cursor: zoom-in;
+}
+#mindmap .markmap-foreign figure {
+    display: block;
+    margin: 2px 0;
+}
+#mindmap .markmap-foreign figcaption {
+    max-width: 240px;
+    margin-top: 2px;
+    color: var(--mme-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+/* ---------- Chrome: shared ---------- */
+
+.mme-ui {
+    font-family: var(--mme-font);
+    color: var(--mme-fg);
+    box-sizing: border-box;
+}
+.mme-ui *,
+.mme-ui *::before,
+.mme-ui *::after {
+    box-sizing: border-box;
+}
+
+.mme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--mme-border);
+    border-radius: var(--mme-radius);
+    background: var(--mme-surface);
+    color: var(--mme-fg);
+    font: 500 13px/1 var(--mme-font);
+    cursor: pointer;
+}
+.mme-btn:hover {
+    background: var(--mme-surface-2);
+}
+.mme-btn:focus-visible,
+.mme-menu button:focus-visible,
+.mme-panel button:focus-visible,
+.mme-search input:focus-visible {
+    outline: 2px solid var(--mme-accent);
+    outline-offset: 1px;
+}
+.mme-btn svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.mme-btn[aria-expanded="true"],
+.mme-btn.mme-on {
+    background: var(--mme-accent-soft);
+    border-color: var(--mme-accent);
+    color: var(--mme-accent);
+}
+
+/* ---------- Chrome: header + toolbar ---------- */
+
+.mme-head {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 900;
+    max-width: min(46vw, 520px);
+    padding: 8px 12px;
+    border: 1px solid var(--mme-border);
+    border-radius: var(--mme-radius);
+    background: color-mix(in srgb, var(--mme-surface) 92%, transparent);
+    backdrop-filter: blur(6px);
+}
+.mme-head h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mme-head p {
+    margin: 2px 0 0;
+    color: var(--mme-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+.mme-head .mme-meta {
+    margin-top: 4px;
+    font-size: 11px;
+}
+
+.mme-bar {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 950;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: right 0.2s;
+}
+body.mme-panel-open .mme-bar {
+    right: calc(var(--mme-panel-width) + 12px);
+}
+/* With the panel open the bar and header compete for the same row. */
+body.mme-panel-open .mme-head {
+    max-width: 240px;
+}
+body.mme-panel-open .mme-head p {
+    display: none;
+}
+body.mme-panel-open .mme-search input {
+    width: 130px;
+}
+
+.mme-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.mme-search-field {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 4px 0 10px;
+    border: 1px solid var(--mme-border);
+    border-radius: var(--mme-radius);
+    background: var(--mme-surface);
+}
+.mme-search-field:focus-within {
+    border-color: var(--mme-accent);
+}
+.mme-search input {
+    width: 190px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--mme-fg);
+    font: 400 14px/1 var(--mme-font);
+}
+.mme-search input:focus-visible {
+    outline: none;
+}
+.mme-search input::-webkit-search-cancel-button,
+.mme-search input::-webkit-search-decoration {
+    display: none;
+    -webkit-appearance: none;
+}
+.mme-search-count {
+    min-width: 40px;
+    color: var(--mme-muted);
+    font-size: 12px;
+    text-align: right;
+    white-space: nowrap;
+}
+.mme-search-field .mme-btn {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+}
+.mme-search-field .mme-btn:hover {
+    background: var(--mme-surface-2);
+}
+.mme-search-toggle {
+    display: none;
+}
+.mme-search-field:not(.mme-has-results) .mme-search-count,
+.mme-search-field:not(.mme-has-results) .mme-step {
+    display: none;
+}
+
+.mme-dropdown {
+    position: relative;
+}
+.mme-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 1200;
+    display: none;
+    min-width: 190px;
+    padding: 4px;
+    border: 1px solid var(--mme-border);
+    border-radius: 10px;
+    background: var(--mme-surface);
+    box-shadow: var(--mme-shadow);
+}
+.mme-menu.mme-open {
+    display: block;
+}
+.mme-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--mme-fg);
+    font: 400 13px/1.2 var(--mme-font);
+    text-align: left;
+    cursor: pointer;
+}
+.mme-menu button:hover {
+    background: var(--mme-surface-2);
+}
+.mme-menu button[aria-checked="true"]::after {
+    content: "✓";
+    color: var(--mme-accent);
+    font-weight: 700;
+}
+.mme-menu hr {
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--mme-border);
+}
+
+.mme-zoombar {
+    position: fixed !important;
+    right: 16px !important;
+    bottom: 16px !important;
+    left: auto !important;
+    transition: right 0.2s;
+}
+body.mme-panel-open .mme-zoombar {
+    right: calc(var(--mme-panel-width) + 16px) !important;
+}
+
+/* ---------- Chrome: hover card ---------- */
+
+.mme-card {
+    position: fixed;
+    z-index: 1100;
+    max-width: 320px;
+    padding: 10px 12px;
+    border: 1px solid var(--mme-border);
+    border-radius: 10px;
+    background: var(--mme-surface);
+    box-shadow: var(--mme-shadow);
+    font-size: 13px;
+    line-height: 1.5;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+.mme-card.mme-show {
+    opacity: 1;
+}
+.mme-card-title {
+    margin: 0 0 4px;
+    font-weight: 650;
+    font-size: 14px;
+}
+.mme-card-meta {
+    margin-top: 6px;
+    color: var(--mme-muted);
+    font-size: 12px;
+}
+.mme-card a {
+    color: var(--mme-accent);
+}
+.mme-card ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    color: var(--mme-fg-2);
+}
+.mme-card hint,
+.mme-card .mme-hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--mme-muted);
+    font-size: 11px;
+}
+
+/* ---------- Chrome: detail panel ---------- */
+
+.mme-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    width: var(--mme-panel-width);
+    border-left: 1px solid var(--mme-border);
+    background: var(--mme-surface);
+    box-shadow: var(--mme-shadow);
+    transform: translateX(105%);
+    transition: transform 0.2s;
+    visibility: hidden;
+}
+.mme-panel.mme-open {
+    transform: none;
+    visibility: visible;
+}
+.mme-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 12px 8px 16px;
+}
+.mme-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--mme-muted);
+    font-size: 12px;
+}
+.mme-crumbs li:not(:last-child)::after {
+    content: "›";
+    margin-left: 4px;
+}
+.mme-crumbs button {
+    max-width: 14em;
+    padding: 2px 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--mme-accent);
+    font: inherit;
+    cursor: pointer;
+}
+.mme-crumbs button:hover {
+    background: var(--mme-surface-2);
+}
+.mme-panel-body {
+    flex: 1;
+    padding: 0 16px 16px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.mme-panel-title {
+    margin: 4px 0 10px;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.mme-panel h3 {
+    margin: 16px 0 6px;
+    color: var(--mme-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+.mme-detail {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--mme-fg-2);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.mme-detail p {
+    margin: 0 0 8px;
+}
+.mme-detail a {
+    color: var(--mme-accent);
+}
+.mme-detail img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+    cursor: zoom-in;
+}
+.mme-detail pre,
+.mme-panel-title pre {
+    overflow: auto;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--mme-code-bg);
+    font: 12.5px/1.55 var(--mme-mono);
+}
+.mme-detail table {
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.mme-detail th,
+.mme-detail td {
+    padding: 4px 8px;
+    border: 1px solid var(--mme-border);
+}
+.mme-panel .mme-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.mme-panel .mme-list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--mme-fg);
+    font: 400 13px/1.35 var(--mme-font);
+    text-align: left;
+    cursor: pointer;
+}
+.mme-panel .mme-list button:hover {
+    background: var(--mme-surface-2);
+}
+.mme-panel .mme-list small {
+    color: var(--mme-muted);
+    white-space: nowrap;
+}
+.mme-panel .mme-list a {
+    color: var(--mme-accent);
+    font-size: 13px;
+    word-break: break-all;
+}
+.mme-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+.mme-panel .mme-progress-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--mme-ok);
+    font-weight: 600;
+}
+.mme-panel .mme-progress-line i {
+    flex: 1;
+    max-width: 160px;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(
+        to right,
+        var(--mme-ok) var(--p, 0%),
+        var(--mme-border) var(--p, 0%)
+    );
+}
+
+/* ---------- Chrome: lightbox, toast ---------- */
+
+.mme-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.82);
+    cursor: zoom-out;
+}
+.mme-lightbox.mme-open {
+    display: flex;
+}
+.mme-lightbox img {
+    max-width: 92vw;
+    max-height: 82vh;
+    border-radius: 8px;
+    background: #fff;
+}
+.mme-lightbox p {
+    margin: 0;
+    color: #fff;
+    font-size: 14px;
+}
+.mme-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 1400;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #24292f;
+    color: #fff;
+    font-size: 13px;
+    transform: translateX(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+.mme-toast.mme-show {
+    opacity: 1;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (pointer: coarse) {
+    .mme-btn {
+        min-width: 44px;
+        height: 44px;
+    }
+    .mme-search-field {
+        height: 44px;
+    }
+    .mme-menu button {
+        padding: 12px 12px;
+    }
+}
+
+@media (max-width: 640px) {
+    :root {
+        --mme-panel-width: 100vw;
+        --mme-top: 56px;
+    }
+    .mme-head {
+        top: 10px;
+        left: 10px;
+        max-width: calc(100vw - 150px);
+        padding: 6px 10px;
+    }
+    .mme-head p,
+    .mme-head .mme-meta {
+        display: none;
+    }
+    .mme-bar {
+        top: 10px;
+        right: 10px;
+        gap: 6px;
+    }
+    body.mme-panel-open .mme-bar {
+        right: 10px;
+    }
+    .mme-search-toggle {
+        display: inline-flex;
+    }
+    .mme-search-field {
+        display: none;
+    }
+    .mme-search.mme-open {
+        position: fixed;
+        top: 10px;
+        right: 10px;
+        left: 10px;
+        z-index: 1250;
+    }
+    .mme-search.mme-open .mme-search-field {
+        display: flex;
+        flex: 1;
+    }
+    .mme-search.mme-open .mme-search-toggle {
+        display: none;
+    }
+    .mme-search input {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        font-size: 16px;
+    }
+    .mme-panel {
+        top: auto;
+        left: 0;
+        width: 100%;
+        max-height: 58vh;
+        border-left: 0;
+        border-top: 1px solid var(--mme-border);
+        border-radius: 16px 16px 0 0;
+        transform: translateY(105%);
+    }
+    .mme-panel.mme-open {
+        transform: none;
+    }
+    .mme-zoombar {
+        right: 10px !important;
+        bottom: 10px !important;
+    }
+    body.mme-panel-open .mme-zoombar {
+        display: none !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mme-panel,
+    .mme-card,
+    .mme-bar,
+    .mme-zoombar,
+    #mindmap g.markmap-node,
+    #mindmap path.markmap-link {
+        transition: none;
+    }
+}
+
+@media print {
+    .mme-ui {
+        display: none !important;
+    }
+}
