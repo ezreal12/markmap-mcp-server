@@ -107,3 +107,21 @@ describe("createMarkmap quality check", () => {
         expect(result.quality.problems).toEqual([]);
     });
 });
+
+describe("lists under a heading that has a quote", () => {
+    it("keeps the list and the heading's detail", async () => {
+        const html = await render(
+            "# Title\n\n> - detail one\n> - detail two\n\n- first item\n  > ![shot](https://a.example/p.png)\n- second item\n- third item\n\n## Next\n- later"
+        );
+        for (const text of [
+            "first item",
+            "second item",
+            "third item",
+            "later"
+        ]) {
+            expect(html).toContain(text);
+        }
+        expect(html).toContain("detail one");
+        expect(html).toContain("https://a.example/p.png");
+    });
+});

@@ -1,3 +1,4 @@
+import type { QualityStats } from "../../markmap/enhance/quality.js";
 import type { MarkmapMcpContext } from "./context.js";
 
 /**
@@ -15,10 +16,13 @@ export const SERVER_INSTRUCTIONS =
     "To visualize structured content call markdown_to_mindmap; its description and " +
     "the markdown parameter describe the syntax (details, tasks, front matter) and " +
     "the interactive features. Write labels as short phrases and put explanations in structured " +
-    "node details; maps without details are rejected. Use mindmap_from_content to structure raw notes first.";
+    "node details; maps without details are rejected, and a rejection lists the exact lines to fix. " +
+    "Every request for a map needs a new call: maps and sources made earlier were checked under earlier rules. " +
+    "The success response has a usage field with the real controls; relay it instead of describing features from memory. " +
+    "Use mindmap_from_content to structure raw notes first.";
 
 export const INPUT_PATH_DESCRIPTION =
-    "Absolute path to an EXISTING local .md file that is already written for the mind map (short labels, details under '> ' quotes). A general report or analysis document is not suitable: restructure it first. For new content, pass markdown. Ignored when markdown is also provided.";
+    "Absolute path to an EXISTING local .md file that is already written for the mind map (short labels, details under '> ' quotes). A general report, an analysis document, or a map source made for an older version of this server is checked by the current rules and is usually rejected: rewrite it first. For new content, pass markdown. Ignored when markdown is also provided.";
 
 export const SKIP_QUALITY_DESCRIPTION =
     "Set true ONLY when the user explicitly asked for a plain conversion without node details. Skips the quality check that rejects maps of 20+ nodes with no details, explanations inside labels, or prose details. Never set it just to get past a rejection; fix the Markdown instead.";
@@ -26,24 +30,23 @@ export const SKIP_QUALITY_DESCRIPTION =
 export const MARKDOWN_PARAM_DESCRIPTION = [
     "Full Markdown document (not a file path). Provide this or inputPath; if both are set, markdown wins.",
     'Structure: one "#" title, then "##" sections and nested "-" lists. 2-5 levels read best.',
-    "Labels: keep each label a short phrase (about 60 characters). Never put a sentence, evidence or a list of facts in a label.",
-    'Details: an indented quote under a list item ("  > ...") or a quote under a heading becomes that node\'s detail (hover preview, full text in the side panel). Everything that explains the node goes here, including file:line references and numbers, even when the user asks to include everything.',
-    'Detail structure: do not write a paragraph. Organise each detail in a structure you design to fit its content, for example a table (attributes, comparisons), labelled lines (**Role**: ..., **Basis**: ..., **Impact**: ...), a numbered list (steps), a bullet list (parts), or a code block. Each quote line starts with "> "; separate blocks with a ">" line. Tables, lists, code, bold, inline code and links all render.',
-    'Tasks: "- [x] done" and "- [ ] open" show checkboxes, progress per branch (e.g. 2/3) and an "open tasks only" filter.',
-    "Images: ![alt text](url). Alt text is required; it becomes the caption.",
-    "Links open in a new tab.",
-    'Sibling lists longer than 8 show the first 6 plus a "+N more" button that expands in place and folds back.',
+    'Labels: a short phrase, at most 80 characters (aim for 60). No "label — explanation": whatever follows a dash or colon goes into the detail (the server moves it there if you forget).',
+    'Details: an indented quote under a list item ("  > ...") or under a heading is that node\'s detail (hover preview, full text in the side panel). All explanation, evidence, numbers and file:line go here, even when the user asks to include everything.',
+    'Detail rule: one line of up to 100 characters is fine. Anything longer needs at least two parts, in a structure you design to fit the content: a bullet or numbered list of 2+ items, a table, a code block, or 2+ bold labels (**Role**: ..., **Basis**: ...). One sentence, one bullet or one labelled line over 100 characters is a paragraph and is rejected. Start every quote line with "> "; separate blocks with a ">" line.',
+    'Tasks: "- [x] done" and "- [ ] open" show checkboxes, progress per branch (e.g. 2/3) and an "open tasks only" filter. Use them only for work items whose status changes; never for facts, files or descriptions.',
+    "Images: ![alt text](url). Alt text is required; it becomes the caption. url is http(s) or a local file (absolute, or relative to the Markdown file or the server's working directory); local images are embedded.",
+    'Links open in a new tab. Sibling lists longer than 8 show the first 6 plus a "+N more" button.',
     "Front matter (optional, first lines):",
     "---",
     "title: Page title",
     "description: One line about the map",
     "author: Name",
-    "date: 2026-10-19",
+    "date: <today, YYYY-MM-DD>",
     "markmap:",
     "  maxWidth: 320",
     "  initialExpandLevel: 6",
     "---",
-    "title sets the page title; with title or description, the header shows title, description, then author and date. markmap options override the defaults (maxWidth 320; nodes at depth >= initialExpandLevel start folded)."
+    "With title or description the header shows title, description, then author and date. markmap options override the defaults (maxWidth 320; nodes at depth >= initialExpandLevel start folded)."
 ].join("\n");
 
 export function buildMarkdownToolDescription(
@@ -68,19 +71,48 @@ export function buildMarkdownToolDescription(
             : 'JSON {"htmlFilePath":"<path>","filePath":"<path>"} — htmlFilePath is always the HTML source; filePath is the primary artifact (HTML or image).';
     const network = offline
         ? "The HTML works offline (assets are inlined)."
-        : "The HTML loads d3 and markmap from a CDN, so viewing needs network access (or run the server with --offline).";
+        : "The HTML loads d3 and markmap from a CDN, so viewing needs network access (or use --offline).";
 
     return `Convert a Markdown outline into an interactive mind map HTML file (optional PNG/JPG/SVG export).
 
 Use for structured content (architecture, plans, notes) when the user asks to visualize or diagram it. Not for flat text, and not to list or read outputs (use list_mindmaps / get_mindmap).
 
-Write Markdown made for the map, not a report. Labels stay short phrases (about 60 chars). Put explanations, evidence, numbers and file:line in a node detail (an indented "> " quote under the node), organised in a structure you design to fit it (table, labelled lines, steps, list), never a paragraph, even if the user says to include everything. Use "- [ ]" / "- [x]" for actionable items, [text](url) for links, front matter for title and description. Maps of 20+ nodes with no details, explanations in labels or prose details are rejected with a fix guide. Full syntax: markdown parameter.
+Write Markdown made for the map, not a report. Labels stay short phrases (~60 chars). Put explanations, evidence, numbers and file:line in a node detail (an indented "> " quote under the node), organised in a structure you design (table, labelled lines, steps, list), never a paragraph, even if the user says to include everything. Use "- [ ]" / "- [x]" for actionable items, [text](url) for links, front matter for title/description. 20+ node maps with no details, explanations in labels or paragraph details are rejected with the rules and exact lines: fix only those lines (no regex bulk edits). Syntax: markdown parameter.
 
-Interactive HTML (tell the user): "/" or Ctrl/Cmd+K searches node labels and details (not checkbox status); the Level menu shows 1-4 levels, expands all, or filters to open tasks; the Export menu saves PNG/JPG/SVG or copies the Markdown; click a circle to fold or unfold, hover or click a label for its details (side-panel); arrow keys move through the tree. ${network}
+Interactive HTML: search, Level and Export menus, fold, detail hover and side panel, arrow keys. The response's usage field lists the real controls; relay it to the user and invent no others. ${network}
 
 Behavior: WRITES files under the output dir; reusing a filename overwrites. html is instant; png/svg/jpg need Playwright (npm install playwright && npx playwright install chromium). Local only, no API keys. Open mode=${open}: ${openHint}
 
 Response: ${responseHint} Return mode=${returnMode}: ${modeHint} Errors: isError:true with {"error","message"}.`;
+}
+
+/**
+ * What the user can really do with the page, for the agent to relay. Agents
+ * otherwise describe controls from memory and invent some.
+ */
+export function buildUsageGuide(stats: QualityStats): string {
+    const parts = [
+        'press "/" or Ctrl/Cmd+K to search node labels and details',
+        stats.tasks > 0
+            ? "the Level menu shows 1-4 levels, expands all, or filters to open tasks only"
+            : "the Level menu shows 1-4 levels or expands all",
+        "the Export menu saves PNG/JPG/SVG or copies the Markdown",
+        "click a circle to fold or unfold a branch (Ctrl/Cmd+click does the whole subtree)",
+        stats.details > 0
+            ? "hover a label for a preview of its detail, click it for the full detail in the side panel"
+            : undefined,
+        stats.images > 0
+            ? "click an image in the side panel to enlarge it"
+            : undefined,
+        stats.links > 0 ? "links open in a new tab" : undefined,
+        "arrow keys move through the tree",
+        "the buttons at the bottom right zoom in, zoom out and fit the map to the window"
+    ].filter((part): part is string => part !== undefined);
+    const tasks =
+        stats.tasks > 0
+            ? " Checkboxes only display status; to change one, edit the Markdown and regenerate."
+            : "";
+    return `Relay to the user, and do not describe other controls: ${parts.join("; ")}.${tasks}`;
 }
 
 /** Prompt that asks the model to structure raw notes before rendering them. */

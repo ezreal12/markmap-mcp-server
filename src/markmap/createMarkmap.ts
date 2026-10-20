@@ -17,7 +17,18 @@ import { baseJsPaths, fillTemplate } from "markmap-render";
 import open from "open";
 
 import logger from "../utils/logger.js";
-import { extractHeadingDetails } from "./enhance/headingDetails.js";
+import {
+    findLostBlocks,
+    installOwnBlockRescue,
+    liftEmptyNodes,
+    type MarkdownEngine
+} from "./enhance/blocks.js";
+import {
+    blankFrontMatter,
+    extractHeadingDetails
+} from "./enhance/headingDetails.js";
+import { inlineLocalImages } from "./enhance/images.js";
+import { attachQuoteItems, splitHeavyLabels } from "./enhance/labels.js";
 import {
     analyzeQuality,
     QualityCheckError,
@@ -50,6 +61,11 @@ export interface CreateMarkmapOptions {
      * QualityCheckError before anything is written. Default: "off".
      */
     quality?: QualityMode;
+    /**
+     * Folder of the Markdown file, when the content came from one. Relative
+     * image paths are tried against it, then against the working directory.
+     */
+    baseDir?: string;
 }
 
 export interface CreateMarkmapResult {
@@ -92,6 +108,10 @@ function serializeForScript(value: unknown): string {
         .replace(/</g, "\\u003c")
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029");
+}
+
+function isDefined<T>(value: T | undefined): value is T {
+    return value !== undefined;
 }
 
 function localProvider(path: string): string {
@@ -259,11 +279,13 @@ export async function createMarkmap(
         output,
         openIt = false,
         offline = false,
-        quality = "off"
+        quality = "off",
+        baseDir
     } = options;
 
     const filePath = output || join(tmpdir(), `markmap-${randomUUID()}.html`);
     const transformer = new Transformer([...builtInPlugins]);
+    installOwnBlockRescue(transformer.md as unknown as MarkdownEngine);
 
     if (offline) {
         transformer.urlBuilder.setProvider("local", localProvider);
@@ -277,26 +299,47 @@ export async function createMarkmap(
     }
 
     const {
-        root: sourceRoot,
+        root: parsedRoot,
         features,
         frontmatter
     } = transformer.transform(content);
-    const { root, warnings } = enhanceTree(sourceRoot, {
-        headingDetails: extractHeadingDetails(content, (md) =>
-            transformer.md.render(md)
-        )
-    });
+    const sourceRoot = liftEmptyNodes(parsedRoot);
+    const headingDetails = extractHeadingDetails(content, (md) =>
+        transformer.md.render(md)
+    );
+    // A plain conversion (quality "off") keeps the author's labels as written.
+    const attached =
+        quality === "off" ? [] : attachQuoteItems(sourceRoot, headingDetails);
+    const moved =
+        quality === "off" ? [] : splitHeavyLabels(sourceRoot, headingDetails);
+    const { root, warnings } = enhanceTree(sourceRoot, { headingDetails });
     for (const warning of warnings) {
         logger.warn(warning);
     }
 
+    const lost = findLostBlocks(
+        transformer.md.parse(
+            blankFrontMatter(content),
+            {}
+        ) as unknown as Parameters<typeof findLostBlocks>[0]
+    );
     const sourceMeta = frontmatter as Record<string, unknown> | undefined;
     const report = analyzeQuality(root, {
-        hasHeader: Boolean(sourceMeta?.title || sourceMeta?.description)
+        hasHeader: Boolean(sourceMeta?.title || sourceMeta?.description),
+        source: content,
+        metaDate: sourceMeta?.date,
+        moved,
+        attached,
+        lost
     });
     if (quality === "enforce" && report.problems.length > 0) {
         throw new QualityCheckError(report);
     }
+
+    const images = await inlineLocalImages(root, {
+        baseDirs: [...new Set([baseDir, process.cwd()].filter(isDefined))]
+    });
+    report.hints.push(...images.problems);
 
     const renderToolbar = () => {
         // Serialized into HTML by fillTemplate; runs in the browser.

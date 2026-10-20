@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { promises as fs } from "fs";
-import { basename, extname, join } from "path";
+import { basename, dirname, extname, join } from "path";
 import { z } from "zod";
 import { createMarkmap } from "../../markmap/createMarkmap.js";
 import {
@@ -26,6 +26,7 @@ import {
 import {
     buildMarkdownToolDescription,
     buildOrganizePrompt,
+    buildUsageGuide,
     INPUT_PATH_DESCRIPTION,
     MARKDOWN_PARAM_DESCRIPTION,
     SKIP_QUALITY_DESCRIPTION
@@ -80,7 +81,10 @@ export function qualityFeedback(
     report: QualityReport,
     mode: "enforce" | "warn" | "off"
 ): QualityFeedback {
-    const feedback: QualityFeedback = { quality: report.stats };
+    const feedback: QualityFeedback = {
+        quality: report.stats,
+        usage: buildUsageGuide(report.stats)
+    };
     if (mode === "warn" && report.problems.length > 0) {
         feedback.warnings = report.problems;
     }
@@ -280,7 +284,11 @@ export class MarkmapToolRegistry extends ToolRegistry {
                         output: htmlPath,
                         openIt: shouldOpen && outputFormat === "html",
                         offline,
-                        quality
+                        quality,
+                        baseDir:
+                            markdown === undefined && inputPath
+                                ? dirname(inputPath)
+                                : undefined
                     });
                     const feedback = qualityFeedback(result.quality, quality);
 

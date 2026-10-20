@@ -7,7 +7,8 @@ import {
     SERVER_INSTRUCTIONS,
     SKIP_QUALITY_DESCRIPTION,
     buildMarkdownToolDescription,
-    buildOrganizePrompt
+    buildOrganizePrompt,
+    buildUsageGuide
 } from "../../src/mcp/tools/descriptions.js";
 
 // Claude Code truncates tool descriptions at about 2,048 characters.
@@ -32,19 +33,10 @@ describe("markdown_to_mindmap description", () => {
         }
     );
 
-    it("names every interactive feature an agent must relay to the user", () => {
+    it("sends the agent to the usage field instead of listing controls", () => {
         const text = buildMarkdownToolDescription(contexts[0]);
-        for (const phrase of [
-            "searches node labels and details",
-            "Level menu",
-            "open tasks",
-            "Export menu",
-            "fold",
-            "side-panel",
-            "arrow keys"
-        ]) {
-            expect(text).toContain(phrase);
-        }
+        expect(text).toContain("usage field");
+        expect(text).toContain("invent no others");
     });
 
     it("points to the syntax reference", () => {
@@ -95,14 +87,21 @@ describe("markdown parameter description", () => {
             "initialExpandLevel",
             "maxWidth",
             "title: Page title",
-            "Detail structure",
-            "do not write a paragraph",
+            "Detail rule",
+            "at least two parts",
+            "is a paragraph and is rejected",
             "table",
-            "labelled lines",
+            "2+ bold labels",
+            'No "label — explanation"',
             "even when the user asks to include everything"
         ]) {
             expect(MARKDOWN_PARAM_DESCRIPTION).toContain(token);
         }
+    });
+
+    it("shows no concrete date an agent could copy as today's date", () => {
+        expect(MARKDOWN_PARAM_DESCRIPTION).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+        expect(MARKDOWN_PARAM_DESCRIPTION).toContain("<today, YYYY-MM-DD>");
     });
 
     it("tells agents that inputPath needs an existing file", () => {
@@ -137,5 +136,60 @@ describe("mindmap_from_content prompt", () => {
         expect(text).toContain("alt text");
         expect(text).toContain("htmlFilePath");
         expect(text).toContain("Do not write the detail as a paragraph");
+    });
+});
+
+describe("usage guide", () => {
+    const stats = {
+        nodes: 50,
+        details: 10,
+        structuredDetails: 10,
+        proseDetails: 0,
+        heavyLabels: 0,
+        tasks: 3,
+        links: 2,
+        images: 1
+    };
+
+    it("names every control the user really has", () => {
+        const text = buildUsageGuide(stats);
+        for (const phrase of [
+            "Ctrl/Cmd+K to search node labels and details",
+            "Level menu",
+            "open tasks only",
+            "Export menu",
+            "fold or unfold",
+            "Ctrl/Cmd+click does the whole subtree",
+            "side panel",
+            "enlarge",
+            "links open in a new tab",
+            "arrow keys",
+            "bottom right zoom in, zoom out and fit"
+        ]) {
+            expect(text).toContain(phrase);
+        }
+    });
+
+    it("says checkboxes are display-only", () => {
+        expect(buildUsageGuide(stats)).toContain("only display status");
+    });
+
+    it("leaves out controls the map has no use for", () => {
+        const text = buildUsageGuide({
+            ...stats,
+            details: 0,
+            tasks: 0,
+            links: 0,
+            images: 0
+        });
+        for (const phrase of [
+            "open tasks only",
+            "side panel",
+            "enlarge",
+            "links open",
+            "Checkboxes"
+        ]) {
+            expect(text).not.toContain(phrase);
+        }
     });
 });
