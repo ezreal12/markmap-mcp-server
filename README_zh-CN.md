@@ -222,6 +222,19 @@ Superpowers 是**可选项**，**不随本项目一起分发**；请在你使用
 
 > **说明：** 页面内的缩放/折叠与「Export PNG/JPG/SVG」按钮属于 **HTML 预览体验**。Agent 若要直接拿到图片，请使用工具参数 `format: png|jpg|svg`。
 
+### `evaluate_markdown`
+
+按固定规则评估 Markdown 大纲的完整度，不使用模型，相同输入总是得到相同结果。只读：不转换也不写文件。分数只是**建议**，不会拒绝任何导图，也不要求达到某个分数。
+
+| 参数        | 类型   | 说明                                         |
+| ----------- | ------ | -------------------------------------------- |
+| `markdown`  | string | 要评估的 Markdown 文本（两者都给时以它为准） |
+| `inputPath` | string | 本地 `.md` 文件的绝对路径                    |
+
+结果包含总分 `score`（0-100）和等级 `grade`（A 90+、B 75+、C 60+、其余 D）、六个计分的 `areas`（`details` 25、`detailStructure` 20、`labels` 15、`shape` 15、`header` 10、`hygiene` 15）、不计分的 `info`（任务、链接、图片只报告，不计分）、按预期提分排序的 `improvements`（附 1 起始的行号）、`qualityCheck`（`passes: false` 表示 `markdown_to_mindmap` 会拒绝）和 `hints`。不适用的区域为 `null`，不参与总分。
+
+`markdown_to_mindmap` 会对转换的内容做同样的评估，并在响应中附上精简的 `evaluation`（等级、各区域分数、关键统计和最大的五项改进）。完整报告请调用 `evaluate_markdown`。
+
 ### `list_mindmaps`
 
 列出输出目录中近期生成的导图文件（最新优先）。仅包含文件名以 `markmap` 开头的文件。

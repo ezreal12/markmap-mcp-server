@@ -18,7 +18,7 @@ export type QualityMode = "enforce" | "warn" | "off";
 export const GATE_MIN_NODES = 20;
 const LONG_LABEL = 80;
 const LONG_DESCRIPTION = 50;
-const PROSE_DETAIL = 100;
+export const PROSE_DETAIL = 100;
 // Every round trip resubmits the whole map, so list enough offenders to fix them all at once.
 const MAX_OFFENDERS = 60;
 const OFFENDER_LENGTH = 140;
@@ -89,12 +89,12 @@ const ACTION_TITLE =
     /(후속|다음\s*단계|할\s*일|작업\s*후보|액션|체크리스트|to-?do|next\s+steps?|action\s+items?|follow-?ups?|roadmap|checklist)/i;
 const ACTION_MIN_ITEMS = 3;
 
-function labelText(content: string): string {
+export function labelText(content: string): string {
     return htmlToText(content.replace(BADGE_SPAN, ""));
 }
 
 /** A detail is structured when it has at least two parts, or is code or a table. */
-function isStructured(detailHtml: string): boolean {
+export function isStructured(detailHtml: string): boolean {
     if (/<(table|pre|dl)\b/i.test(detailHtml)) return true;
     // A list of one item is a sentence with a bullet in front of it.
     if ((detailHtml.match(/<li\b/gi) ?? []).length >= 2) return true;
@@ -135,7 +135,7 @@ function shorten(text: string): string {
         : text;
 }
 
-function nodeLine(payload: Record<string, unknown>): number | undefined {
+export function nodeLine(payload: Record<string, unknown>): number | undefined {
     const start = Number(String(payload.lines ?? "").split(",")[0]);
     return Number.isFinite(start) ? start : undefined;
 }
@@ -509,7 +509,10 @@ function isoDay(value: unknown): string | undefined {
 }
 
 /** Agents guess "today" from stale context, so say what this machine's date is. */
-function staleDateHint(metaDate: unknown, now: Date): string | undefined {
+export function staleDateHint(
+    metaDate: unknown,
+    now: Date
+): string | undefined {
     const written = isoDay(metaDate);
     if (!written) return undefined;
     const pad = (n: number): string => String(n).padStart(2, "0");

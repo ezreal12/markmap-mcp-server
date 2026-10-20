@@ -18,26 +18,19 @@ import open from "open";
 
 import logger from "../utils/logger.js";
 import {
-    findLostBlocks,
     installOwnBlockRescue,
-    liftEmptyNodes,
     type MarkdownEngine
 } from "./enhance/blocks.js";
-import {
-    blankFrontMatter,
-    extractHeadingDetails
-} from "./enhance/headingDetails.js";
 import { inlineLocalImages } from "./enhance/images.js";
-import { attachQuoteItems, splitHeavyLabels } from "./enhance/labels.js";
+import { prepareOutline, qualityOf } from "./enhance/prepare.js";
 import {
-    analyzeQuality,
     QualityCheckError,
     type QualityMode,
     type QualityReport
 } from "./enhance/quality.js";
 import { htmlToText } from "./enhance/text.js";
-import { enhanceTree } from "./enhance/tree.js";
 import { escapeHtml, escapeTextareaContent } from "./escape.js";
+import { evaluateOutline, type Evaluation } from "./evaluate.js";
 import { getToolbarLabels } from "./i18n.js";
 
 const require = createRequire(import.meta.url);
@@ -72,6 +65,8 @@ export interface CreateMarkmapResult {
     filePath: string;
     content: string;
     quality: QualityReport;
+    /** Completeness score of the Markdown; advice, never a reason to reject. */
+    evaluation: Evaluation;
 }
 
 /** Defaults for markmap-view; front matter `markmap:` options override them. */
@@ -298,43 +293,24 @@ export async function createMarkmap(
         }
     }
 
-    const {
-        root: parsedRoot,
-        features,
-        frontmatter
-    } = transformer.transform(content);
-    const sourceRoot = liftEmptyNodes(parsedRoot);
-    const headingDetails = extractHeadingDetails(content, (md) =>
-        transformer.md.render(md)
-    );
-    // A plain conversion (quality "off") keeps the author's labels as written.
-    const attached =
-        quality === "off" ? [] : attachQuoteItems(sourceRoot, headingDetails);
-    const moved =
-        quality === "off" ? [] : splitHeavyLabels(sourceRoot, headingDetails);
-    const { root, warnings } = enhanceTree(sourceRoot, { headingDetails });
+    const prepared = prepareOutline(transformer, content, {
+        autoFix: quality !== "off"
+    });
+    const { sourceRoot, root, features, warnings } = prepared;
     for (const warning of warnings) {
         logger.warn(warning);
     }
 
-    const lost = findLostBlocks(
-        transformer.md.parse(
-            blankFrontMatter(content),
-            {}
-        ) as unknown as Parameters<typeof findLostBlocks>[0]
-    );
-    const sourceMeta = frontmatter as Record<string, unknown> | undefined;
-    const report = analyzeQuality(root, {
-        hasHeader: Boolean(sourceMeta?.title || sourceMeta?.description),
-        source: content,
-        metaDate: sourceMeta?.date,
-        moved,
-        attached,
-        lost
-    });
+    const report = qualityOf(prepared, content);
     if (quality === "enforce" && report.problems.length > 0) {
         throw new QualityCheckError(report);
     }
+    const frontmatter = prepared.frontmatter;
+    const evaluation = evaluateOutline({
+        prepared,
+        report,
+        source: content
+    });
 
     const images = await inlineLocalImages(root, {
         baseDirs: [...new Set([baseDir, process.cwd()].filter(isDefined))]
@@ -460,6 +436,7 @@ export async function createMarkmap(
     return {
         filePath,
         content: updatedContent,
-        quality: report
+        quality: report,
+        evaluation
     };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MarkmapMcpContext } from "../../src/mcp/tools/context.js";
 import {
+    EVALUATE_MARKDOWN_DESCRIPTION,
     INPUT_PATH_DESCRIPTION,
     MARKDOWN_PARAM_DESCRIPTION,
     SERVER_INSTRUCTIONS,
@@ -191,5 +192,37 @@ describe("usage guide", () => {
         ]) {
             expect(text).not.toContain(phrase);
         }
+    });
+});
+
+describe("evaluate_markdown description", () => {
+    it("fits the client limit", () => {
+        expect(EVALUATE_MARKDOWN_DESCRIPTION.length).toBeLessThanOrEqual(
+            TOOL_DESCRIPTION_LIMIT
+        );
+    });
+
+    it("explains the areas, the advice-only nature and how to act", () => {
+        for (const word of [
+            "details",
+            "detailStructure",
+            "labels",
+            "shape",
+            "header",
+            "hygiene",
+            "improvements",
+            "qualityCheck",
+            "advice",
+            "Never add padding"
+        ]) {
+            expect(EVALUATE_MARKDOWN_DESCRIPTION).toContain(word);
+        }
+    });
+
+    it("is mentioned by the conversion tool and the server instructions", () => {
+        expect(buildMarkdownToolDescription(contexts[0])).toContain(
+            "evaluate_markdown"
+        );
+        expect(SERVER_INSTRUCTIONS).toContain("evaluate_markdown");
     });
 });

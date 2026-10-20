@@ -9,6 +9,11 @@ import {
     type QualityReport
 } from "../../markmap/enhance/quality.js";
 import {
+    evaluateMarkdown,
+    formatEvaluation,
+    type Evaluation
+} from "../../markmap/evaluate.js";
+import {
     exportMarkmapImage,
     writeImageFile,
     type ImageFormat
@@ -27,6 +32,9 @@ import {
     buildMarkdownToolDescription,
     buildOrganizePrompt,
     buildUsageGuide,
+    EVALUATE_INPUT_PATH_DESCRIPTION,
+    EVALUATE_MARKDOWN_DESCRIPTION,
+    EVALUATE_MARKDOWN_PARAM_DESCRIPTION,
     INPUT_PATH_DESCRIPTION,
     MARKDOWN_PARAM_DESCRIPTION,
     SKIP_QUALITY_DESCRIPTION
@@ -79,12 +87,16 @@ export type QualityFeedback = Record<string, unknown>;
 
 export function qualityFeedback(
     report: QualityReport,
-    mode: "enforce" | "warn" | "off"
+    mode: "enforce" | "warn" | "off",
+    evaluation?: Evaluation
 ): QualityFeedback {
     const feedback: QualityFeedback = {
         quality: report.stats,
         usage: buildUsageGuide(report.stats)
     };
+    if (evaluation) {
+        feedback.evaluation = formatEvaluation(evaluation, "compact");
+    }
     if (mode === "warn" && report.problems.length > 0) {
         feedback.warnings = report.problems;
     }
@@ -105,7 +117,7 @@ function pathPayload(
 
 /** In content mode no paths block exists, so feedback rides in its own block. */
 function feedbackBlock(feedback: QualityFeedback): ContentBlock[] {
-    return feedback.warnings || feedback.hints
+    return feedback.warnings || feedback.hints || feedback.evaluation
         ? [{ type: "text", text: JSON.stringify(feedback) }]
         : [];
 }
@@ -175,6 +187,7 @@ export function buildImageResult(
 export class MarkmapToolRegistry extends ToolRegistry {
     public register(): void {
         this.registerMarkdownToMindmap();
+        this.registerEvaluateMarkdown();
         this.registerListMindmaps();
         this.registerGetMindmap();
         this.registerCleanupMindmaps();
@@ -290,7 +303,11 @@ export class MarkmapToolRegistry extends ToolRegistry {
                                 ? dirname(inputPath)
                                 : undefined
                     });
-                    const feedback = qualityFeedback(result.quality, quality);
+                    const feedback = qualityFeedback(
+                        result.quality,
+                        quality,
+                        result.evaluation
+                    );
 
                     if (outputFormat === "html") {
                         return {
@@ -354,6 +371,82 @@ export class MarkmapToolRegistry extends ToolRegistry {
                                 type: "text",
                                 text: JSON.stringify({
                                     error: "Failed to generate markmap",
+                                    message
+                                })
+                            }
+                        ]
+                    };
+                }
+            }
+        );
+    }
+
+    private registerEvaluateMarkdown(): void {
+        this.server.tool(
+            "evaluate_markdown",
+            EVALUATE_MARKDOWN_DESCRIPTION,
+            {
+                markdown: z
+                    .string()
+                    .optional()
+                    .describe(EVALUATE_MARKDOWN_PARAM_DESCRIPTION),
+                inputPath: z
+                    .string()
+                    .optional()
+                    .describe(EVALUATE_INPUT_PATH_DESCRIPTION)
+            },
+            {
+                title: "Evaluate Markdown Completeness",
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false
+            },
+            async (args) => {
+                const { markdown, inputPath } = args;
+                try {
+                    if (markdown === undefined && !inputPath) {
+                        return {
+                            isError: true,
+                            content: [
+                                {
+                                    type: "text" as const,
+                                    text: JSON.stringify({
+                                        error: "Either markdown or inputPath is required"
+                                    })
+                                }
+                            ]
+                        };
+                    }
+                    const content =
+                        markdown ??
+                        (await fs.readFile(inputPath as string, "utf8"));
+                    // Judge the file as the conversion would treat it.
+                    const evaluation = evaluateMarkdown(content, {
+                        autoFix: (this.context.quality ?? "enforce") !== "off"
+                    });
+                    return {
+                        content: [
+                            {
+                                type: "text" as const,
+                                text: JSON.stringify(
+                                    formatEvaluation(evaluation, "full"),
+                                    null,
+                                    2
+                                )
+                            }
+                        ]
+                    };
+                } catch (error: unknown) {
+                    const message =
+                        error instanceof Error ? error.message : String(error);
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: "text" as const,
+                                text: JSON.stringify({
+                                    error: "Failed to evaluate Markdown",
                                     message
                                 })
                             }

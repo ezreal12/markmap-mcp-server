@@ -19,6 +19,7 @@ Markmap MCP Server is based on the [Model Context Protocol (MCP)](https://modelc
 - **Browser export menu**: When viewing HTML, also export PNG/JPG/SVG or copy Markdown from the page UI
 - **Enhanced template**: Depth-aware typography, wrapped long text, readable code/tables/images, hover cards, a node detail panel, search, level controls and keyboard/screen-reader navigation (see below)
 - **Offline HTML**: Startup `--offline` inlines assets so the page works without CDN access
+- **Completeness score**: `evaluate_markdown` scores a Markdown outline with fixed rules (no AI); conversions return the same score as advice
 - **File workflows**: Read from `inputPath`, list recent outputs, clean up old files
 - **Privacy-first**: Fully local conversion; no cloud mind-map API
 
@@ -255,6 +256,30 @@ For image formats, `filePath` is the image path and `htmlFilePath` is still the 
 **Return (`returnMode=both`):** Paths JSON plus the inline content above.
 
 > **Note:** Zoom, fold/unfold, search, the Level menu and the Export menu are part of the **HTML viewer**. Server-side `format: png|jpg|svg` is what agents can consume directly without a manual browser click.
+
+### `evaluate_markdown`
+
+Score a Markdown outline for completeness with fixed rules. No model is involved, so the same Markdown always gets the same result. Read-only: nothing is converted or written. The score is **advice**: it never rejects a map and no score is required.
+
+| Parameter   | Type   | Description                                             |
+| ----------- | ------ | ------------------------------------------------------- |
+| `markdown`  | string | Markdown text to evaluate (wins when both are provided) |
+| `inputPath` | string | Absolute path to a local `.md` file to evaluate         |
+
+The result has an overall `score` (0-100) and `grade` (A 90+, B 75+, C 60+, D below), six scored `areas`, unscored `info`, `improvements` ordered by the points they would gain, `qualityCheck` and `hints`:
+
+| Area              | Weight | What is measured                                                                                                                                |
+| ----------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `details`         | 25     | Share of nodes that have a detail (full points at 35%, 15% for maps under 20 nodes) and of nodes with children that have one (30%)              |
+| `detailStructure` | 20     | Share of details over 100 characters made of 2+ parts (list of 2+ items, table, code, 2+ bold labels); not applicable when no node has a detail |
+| `labels`          | 15     | Labels that carry an explanation (`label — explanation`, over 80 characters), labels over 60 characters, repeated sibling labels                |
+| `shape`           | 15     | Depth (3-6 levels is best), nodes with more than 12 children, nodes with a single child; not judged under 8 nodes                               |
+| `header`          | 10     | Front matter `title` and `description` (100 with both, 60 with one); not judged under 10 nodes                                                  |
+| `hygiene`         | 15     | Blocks markmap drops, paragraphs outside list items, bare URLs, empty labels, images without alt text, a front matter `date` that is not today  |
+
+An area that does not apply is `null` and leaves the overall score. Tasks, links and images are reported in `info` but never scored, because whether a map needs them depends on its content. Every improvement lists the 1-based lines to look at. `qualityCheck.passes: false` means `markdown_to_mindmap` would reject this Markdown.
+
+`markdown_to_mindmap` runs the same evaluation on what it converts and adds a compact `evaluation` to its response: grade, area scores, key statistics and the five largest improvements with up to eight lines each. Call `evaluate_markdown` for the complete report. The tool description tells the agent to report the grade and the main weakness, to fix only the listed lines, and not to pad the document to raise the score.
 
 ### `list_mindmaps`
 
